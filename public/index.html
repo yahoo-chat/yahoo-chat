@@ -158,6 +158,7 @@
       <div style="margin-top:8px;display:flex;gap:6px">
         <button class="meBtn" onclick="moHoSo()">👤 Hồ sơ của tôi</button>
         <button class="meBtn" onclick="luuAppRaManHinh()">📲 Lưu app ra màn hình</button>
+        <button class="meBtn" onclick="dangXuat()">🔄 Đăng xuất / Đổi nick</button>
       </div>
       <div id="adminBar" class="hidden" style="margin-top:8px;display:flex;gap:6px">
         <button onclick="saoLuuDuLieu()" style="flex:1;background:#fff;color:#7b0099;border:0;border-radius:6px;padding:7px 4px;font-weight:bold;cursor:pointer;font-size:12px">💾 Sao lưu dữ liệu</button>
@@ -541,6 +542,14 @@ document.addEventListener('change', (e) => {
   });
 });
 
+
+// ---------- Dang xuat / doi nick ----------
+function dangXuat() {
+  if (!confirm('Đăng xuất khỏi nick "' + me + '"?\nSau đó bạn đăng nhập bằng nick khác, hoặc tạo nick mới bằng cách nhập tên mới + mật khẩu.')) return;
+  localStorage.removeItem('yahoo-nick');
+  localStorage.removeItem('yahoo-pass');
+  location.reload();
+}
 
 // ---------- Ho so nguoi dung ----------
 function moHoSo() {
