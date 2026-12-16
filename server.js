@@ -20,10 +20,13 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------- Luu tai khoan vao file data.json ----------
 const DATA_FILE = path.join(__dirname, 'data.json');
-let db = { users: {}, banned: [], history: {} }; // nick -> { passHash, status, avatar }
+let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {} }; // nick -> { passHash, status, avatar }
 try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {}
 if (!db.banned) db.banned = [];
 if (!db.history) db.history = {};
+if (!Array.isArray(db.rooms)) db.rooms = [];
+if (!db.roomAvatars || typeof db.roomAvatars !== 'object') db.roomAvatars = {};
+if (!db.roomManagers || typeof db.roomManagers !== 'object') db.roomManagers = {};
 let saveTimer = null;
 function saveDb() {
   // Gom nhieu lan ghi lai thanh mot (lich su co anh nen file kha lon)
@@ -75,7 +78,8 @@ function danhSachBanBe() {
     nick,
     online: dangOnline.has(nick),
     status: db.users[nick].status || '',
-    avatar: db.users[nick].avatar || '😀'
+    avatar: db.users[nick].avatar || '😀',
+    profile: db.users[nick].profile || {}
   })).sort((a, b) => (b.online - a.online) || a.nick.localeCompare(b.nick));
 }
 function phatDanhSach() { io.emit('buddy-list', danhSachBanBe()); }
@@ -83,9 +87,11 @@ function phatDanhSach() { io.emit('buddy-list', danhSachBanBe()); }
 
 // ---------- Phong chat ----------
 const rooms = new Map(); // ten phong -> Set(nick)
-['Phòng chung', 'Tám chuyện', 'Bảo hiểm ô tô'].forEach(n => rooms.set(n, new Set()));
+const PHONG_MAC_DINH = ['Phòng chung', 'Tám chuyện', 'Bảo hiểm ô tô'];
+PHONG_MAC_DINH.forEach(n => rooms.set(n, new Set()));
+db.rooms.forEach(n => { if (typeof n === 'string' && n) rooms.set(n.slice(0, 40), new Set()); });
 function danhSachPhong() {
-  return [...rooms.entries()].map(([name, members]) => ({ name, count: members.size }));
+  return [...rooms.entries()].map(([name, members]) => ({ name, count: members.size, avatar: db.roomAvatars[name] || '🏠', manager: db.roomManagers[name] || null }));
 }
 function phatDanhSachPhong() { io.emit('room-list', danhSachPhong()); }
 function phatThanhVien(room) {
@@ -93,7 +99,9 @@ function phatThanhVien(room) {
   const members = [...rooms.get(room)].map(nick => ({
     nick,
     avatar: db.users[nick] ? db.users[nick].avatar : '😀',
-    status: db.users[nick] ? db.users[nick].status : ''
+    status: db.users[nick] ? db.users[nick].status : '',
+    profile: db.users[nick] ? (db.users[nick].profile || {}) : {},
+    manager: db.roomManagers[room] === nick
   }));
   io.to('room:' + room).emit('room-members', { room, members });
 }
@@ -123,7 +131,7 @@ io.on('connection', (socket) => {
     myNick = nick;
     online.set(socket.id, nick);
     socket.join('user:' + nick);
-    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick) });
+    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick), profile: db.users[nick].profile || {} });
     phatDanhSach();
     socket.emit('room-list', danhSachPhong());
     const lichSuCuaToi = {};
@@ -159,13 +167,68 @@ io.on('connection', (socket) => {
   });
 
 
+  socket.on('set-profile', ({ phone, job, area }) => {
+    if (!myNick) return;
+    db.users[myNick].profile = {
+      phone: locTuBay(String(phone || '')).slice(0, 20),
+      job: locTuBay(String(job || '')).slice(0, 60),
+      area: locTuBay(String(area || '')).slice(0, 60)
+    };
+    saveDb();
+    phatDanhSach();
+  });
+
+  // Quan tri chi dinh quan ly phong
+  socket.on('set-room-manager', ({ room, nick }, cb) => {
+    if (!ADMIN_NICKS.includes(myNick) || !rooms.has(room)) return;
+    nick = String(nick || '').trim();
+    if (nick && !db.users[nick]) return cb && cb({ ok: false, error: 'Không có nick "' + nick + '" trong hệ thống' });
+    if (nick) db.roomManagers[room] = nick; else delete db.roomManagers[room];
+    saveDb();
+    phatDanhSachPhong(); phatThanhVien(room);
+    io.to('room:' + room).emit('room-system', { room, text: nick ? `${nick} được chỉ định làm quản lý phòng` : 'Phòng không còn quản lý' });
+    cb && cb({ ok: true });
+  });
+
   socket.on('get-rooms', () => socket.emit('room-list', danhSachPhong()));
 
   socket.on('create-room', ({ name }, cb) => {
     if (!myNick) return;
+    if (!ADMIN_NICKS.includes(myNick))
+      return cb && cb({ ok: false, error: 'Chỉ quản trị viên mới tạo được phòng. Liên hệ quản trị viên viet_ngan85 hoặc Zalo 0899.85.1985 để tạo phòng.' });
     name = locTuBay(String(name || '').trim()).slice(0, 40);
     if (!name) return cb && cb({ ok: false, error: 'Nhập tên phòng' });
-    if (!rooms.has(name)) rooms.set(name, new Set());
+    if (!rooms.has(name)) {
+      rooms.set(name, new Set());
+      if (!db.rooms.includes(name)) { db.rooms.push(name); saveDb(); }
+    }
+    phatDanhSachPhong();
+    cb && cb({ ok: true, name });
+  });
+
+  socket.on('set-room-avatar', ({ room, avatar }) => {
+    if (!ADMIN_NICKS.includes(myNick) || !rooms.has(room)) return;
+    if (!avatarHopLe(avatar)) return;
+    db.roomAvatars[room] = avatar;
+    saveDb();
+    phatDanhSachPhong();
+  });
+
+  socket.on('delete-room', ({ name }, cb) => {
+    if (!ADMIN_NICKS.includes(myNick))
+      return cb && cb({ ok: false, error: 'Chỉ quản trị viên mới xóa được phòng.' });
+    name = String(name || '');
+    if (PHONG_MAC_DINH.includes(name))
+      return cb && cb({ ok: false, error: 'Không xóa được 3 phòng mặc định.' });
+    if (!rooms.has(name))
+      return cb && cb({ ok: false, error: 'Phòng không còn tồn tại.' });
+    rooms.delete(name);
+    db.rooms = db.rooms.filter(n => n !== name);
+    delete db.roomAvatars[name];
+    delete db.history['room:' + name];
+    saveDb();
+    io.in('room:' + name).socketsLeave('room:' + name);
+    io.emit('room-deleted', { room: name, by: myNick });
     phatDanhSachPhong();
     cb && cb({ ok: true, name });
   });
@@ -205,11 +268,12 @@ io.on('connection', (socket) => {
 
   // ----- Quan tri: kich khoi phong / khoa tai khoan -----
   socket.on('kick-room', ({ room, nick }) => {
-    if (!ADMIN_NICKS.includes(myNick) || !rooms.has(room) || !nick) return;
+    const duocKich = ADMIN_NICKS.includes(myNick) || db.roomManagers[room] === myNick;
+    if (!duocKich || !rooms.has(room) || !nick || ADMIN_NICKS.includes(nick)) return;
     rooms.get(room).delete(nick);
     io.in('user:' + nick).socketsLeave('room:' + room);
     io.to('user:' + nick).emit('kicked-room', { room });
-    io.to('room:' + room).emit('room-system', { room, text: `${nick} đã bị quản trị viên mời ra khỏi phòng` });
+    io.to('room:' + room).emit('room-system', { room, text: `${nick} đã bị ${myNick} mời ra khỏi phòng` });
     phatDanhSachPhong(); phatThanhVien(room);
   });
 
@@ -253,7 +317,12 @@ io.on('connection', (socket) => {
         users[nick] = {
           passHash: u.passHash,
           status: locTuBay(String(u.status || '')).slice(0, 80),
-          avatar: avatarHopLe(u.avatar) ? u.avatar : '😀'
+          avatar: avatarHopLe(u.avatar) ? u.avatar : '😀',
+          profile: (u.profile && typeof u.profile === 'object') ? {
+            phone: locTuBay(String(u.profile.phone || '')).slice(0, 20),
+            job: locTuBay(String(u.profile.job || '')).slice(0, 60),
+            area: locTuBay(String(u.profile.area || '')).slice(0, 60)
+          } : {}
         };
       }
       const banned = Array.isArray(data.banned)
@@ -274,7 +343,31 @@ io.on('connection', (socket) => {
           }));
         }
       }
-      db = { users, banned, history };
+      const roomNames = Array.isArray(data.rooms)
+        ? data.rooms.filter(n => typeof n === 'string' && n.trim()).map(n => locTuBay(n.trim()).slice(0, 40)).slice(0, 100) : [];
+      const roomAvatars = {};
+      if (data.roomAvatars && typeof data.roomAvatars === 'object') {
+        for (const [n, a] of Object.entries(data.roomAvatars).slice(0, 100)) {
+          if (avatarHopLe(a)) roomAvatars[String(n).slice(0, 40)] = a;
+        }
+      }
+      const roomManagers = {};
+      if (data.roomManagers && typeof data.roomManagers === 'object') {
+        for (const [n, nick] of Object.entries(data.roomManagers).slice(0, 100)) {
+          if (typeof nick === 'string' && NICK_HOP_LE.test(nick)) roomManagers[String(n).slice(0, 40)] = nick;
+        }
+      }
+      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers };
+      // Danh sach phong phai khop dung file sao luu: phong tu tao khong co
+      // trong file thi go khoi danh sach dang chay, tranh phong da xoa song lai.
+      [...rooms.keys()].forEach(n => {
+        if (!PHONG_MAC_DINH.includes(n) && !roomNames.includes(n)) {
+          rooms.delete(n);
+          io.in('room:' + n).socketsLeave('room:' + n);
+          io.emit('room-deleted', { room: n, by: myNick });
+        }
+      });
+      roomNames.forEach(n => { if (!rooms.has(n)) rooms.set(n, new Set()); });
       saveDb();
       phatDanhSach(); phatDanhSachPhong();
       cb({ ok: true, users: Object.keys(users).length, banned: banned.length });
