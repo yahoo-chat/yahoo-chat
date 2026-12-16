@@ -20,14 +20,15 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------- Luu tai khoan vao file data.json ----------
 const DATA_FILE = path.join(__dirname, 'data.json');
-let db = { users: {}, banned: [] }; // nick -> { passHash, status, avatar }
+let db = { users: {}, banned: [], history: {} }; // nick -> { passHash, status, avatar }
 try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {}
 if (!db.banned) db.banned = [];
+if (!db.history) db.history = {};
 function saveDb() { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); }
 function hash(pw) { return crypto.createHash('sha256').update('yahoo-' + pw).digest('hex'); }
 
 // ---------- Quan tri & loc noi dung ----------
-const ADMIN_NICKS = ['m8svanquan']; // nick quan tri, sua tai day neu can
+const ADMIN_NICKS = ['m8svanquan', 'viet_ngan85']; // nick quan tri, sua tai day neu can
 const TU_BAY = ['địt','đụ','lồn','cặc','buồi','đéo','đmm','vcl','vl','clm','súc vật','chó đẻ','mẹ mày','bố mày','fuck','shit','bitch'];
 function locTuBay(text) {
   let out = String(text);
@@ -36,6 +37,14 @@ function locTuBay(text) {
   });
   return out;
 }
+
+function luuLichSu(key, msg) {
+  const arr = db.history[key] = db.history[key] || [];
+  arr.push(msg);
+  if (arr.length > 50) arr.splice(0, arr.length - 50);
+  saveDb();
+}
+function khoaCap(a, b) { return [a, b].sort().join('|'); }
 
 // ---------- Trang thai online ----------
 const online = new Map(); // socketId -> nick
@@ -79,6 +88,11 @@ io.on('connection', (socket) => {
     cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick) });
     phatDanhSach();
     socket.emit('room-list', danhSachPhong());
+    const lichSuCuaToi = {};
+    Object.entries(db.history).forEach(([key, msgs]) => {
+      if (key.startsWith('room:') || key.split('|').includes(nick)) lichSuCuaToi[key] = msgs;
+    });
+    socket.emit('history', lichSuCuaToi);
     socket.broadcast.emit('system', `${nick} vừa đăng nhập`);
   });
 
@@ -86,6 +100,7 @@ io.on('connection', (socket) => {
     if (!myNick || !to || (!text && !image)) return;
     if (image && (typeof image !== 'string' || !image.startsWith('data:image') || image.length > 900000)) return;
     const msg = { from: myNick, to, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
+    luuLichSu(khoaCap(myNick, to), msg);
     io.to('user:' + to).emit('chat', msg);
     socket.emit('chat', msg); // hien lai cho chinh minh
   });
@@ -134,9 +149,9 @@ io.on('connection', (socket) => {
   socket.on('room-chat', ({ room, text, image }) => {
     if (!myNick || !rooms.has(room) || (!text && !image)) return;
     if (image && (typeof image !== 'string' || !image.startsWith('data:image') || image.length > 900000)) return;
-    io.to('room:' + room).emit('room-chat', {
-      room, from: myNick, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now()
-    });
+    const msg = { room, from: myNick, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
+    luuLichSu('room:' + room, msg);
+    io.to('room:' + room).emit('room-chat', msg);
   });
 
   socket.on('room-buzz', ({ room }) => {

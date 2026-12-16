@@ -169,6 +169,8 @@ document.getElementById('emos').innerHTML =
 function dangNhap() {
   const nick = document.getElementById('nick').value.trim();
   const password = document.getElementById('pass').value;
+  localStorage.setItem('yahoo-nick', nick);
+  localStorage.setItem('yahoo-pass', password);
   socket.emit('login', { nick, password }, (res) => {
     if (!res.ok) { document.getElementById('loginErr').textContent = res.error; return; }
     me = res.nick; isAdmin = !!res.isAdmin;
@@ -179,6 +181,15 @@ function dangNhap() {
     document.getElementById('app').classList.remove('hidden');
   });
 }
+// Tu dang nhap lai neu da dang nhap truoc do (F5 khong phai nhap lai)
+window.addEventListener('load', () => {
+  const n = localStorage.getItem('yahoo-nick'), p = localStorage.getItem('yahoo-pass');
+  if (n && p) {
+    document.getElementById('nick').value = n;
+    document.getElementById('pass').value = p;
+    dangNhap();
+  }
+});
 document.getElementById('pass').addEventListener('keydown', e => { if (e.key === 'Enter') dangNhap(); });
 document.getElementById('myStatus').addEventListener('keydown', e => {
   if (e.key === 'Enter') socket.emit('set-status', { status: e.target.value });
@@ -345,6 +356,25 @@ function themTinPhong(room, html) {
   }
 }
 
+
+
+// ---------- Lich su chat (luu tren may chu, F5 khong mat) ----------
+socket.on('history', (data) => {
+  Object.entries(data).forEach(([key, msgs]) => {
+    const htmls = msgs.map(m => {
+      const cls = m.from === me ? 'me' : 'them';
+      return `<div class="msg ${cls}"><span class="who">${esc(m.from)}:</span> ${esc(m.text || '')}${m.image ? `<img class="chatimg" src="${m.image}">` : ''}</div>`;
+    });
+    if (key.startsWith('room:')) {
+      lichSu[key] = htmls;
+    } else {
+      const doiPhuong = key.split('|').find(n => n !== me);
+      if (doiPhuong) lichSu[doiPhuong] = htmls;
+    }
+  });
+  if (dangChat) document.getElementById('msgs').innerHTML = (lichSu[dangChat] || []).join('');
+  if (dangPhong) document.getElementById('msgs').innerHTML = (lichSu['room:' + dangPhong] || []).join('');
+});
 
 // ---------- Quan tri & gui anh ----------
 function khoaTaiKhoan(nick) {
