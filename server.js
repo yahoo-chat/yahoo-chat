@@ -20,7 +20,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------- Luu tai khoan vao file data.json ----------
 const DATA_FILE = path.join(__dirname, 'data.json');
-let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {}, vapid: null, pushSubs: {} }; // nick -> { passHash, status, avatar }
+let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {}, vapid: null, pushSubs: {}, roomFollowers: {} }; // nick -> { passHash, status, avatar }
 try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {}
 if (!db.banned) db.banned = [];
 if (!db.history) db.history = {};
@@ -28,6 +28,7 @@ if (!Array.isArray(db.rooms)) db.rooms = [];
 if (!db.roomAvatars || typeof db.roomAvatars !== 'object') db.roomAvatars = {};
 if (!db.roomManagers || typeof db.roomManagers !== 'object') db.roomManagers = {};
 if (!db.pushSubs || typeof db.pushSubs !== 'object') db.pushSubs = {};
+if (!db.roomFollowers || typeof db.roomFollowers !== 'object') db.roomFollowers = {};
 let saveTimer = null;
 function saveDb() {
   // Gom nhieu lan ghi lai thanh mot (lich su co anh nen file kha lon)
@@ -212,6 +213,7 @@ io.on('connection', (socket) => {
     if (!myNick || !sub || typeof sub.endpoint !== 'string') return;
     const list = db.pushSubs[myNick] = db.pushSubs[myNick] || [];
     if (!list.some(x => x.endpoint === sub.endpoint)) { list.push(sub); saveDb(); }
+    guiPush(myNick, 'Yahoo Chat', 'Thông báo đã bật thành công! Có tin nhắn mới bạn sẽ nhận được như thế này.');
   });
 
   socket.on('get-rooms', () => socket.emit('room-list', danhSachPhong()));
@@ -261,6 +263,8 @@ io.on('connection', (socket) => {
     if (!myNick || !rooms.has(name)) return;
     rooms.get(name).add(myNick);
     socket.join('room:' + name);
+    const fl = db.roomFollowers[name] = db.roomFollowers[name] || [];
+    if (!fl.includes(myNick)) { fl.push(myNick); saveDb(); }
     socket.emit('room-history', { room: name, msgs: db.history['room:' + name] || [] });
     io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã vào phòng` });
     phatDanhSachPhong(); phatThanhVien(name);
@@ -282,7 +286,7 @@ io.on('connection', (socket) => {
                   text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu('room:' + room, msg);
     io.to('room:' + room).emit('room-chat', msg);
-    rooms.get(room).forEach(nick => {
+    (db.roomFollowers[room] || []).forEach(nick => {
       if (nick !== myNick) guiPush(nick, 'Yahoo Chat: ' + myNick + ' trong phòng ' + room, msg.text || 'Đã gửi một ảnh');
     });
   });
@@ -384,7 +388,7 @@ io.on('connection', (socket) => {
           if (typeof nick === 'string' && NICK_HOP_LE.test(nick)) roomManagers[String(n).slice(0, 40)] = nick;
         }
       }
-      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers, vapid: db.vapid, pushSubs: db.pushSubs };
+      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers, vapid: db.vapid, pushSubs: db.pushSubs, roomFollowers: db.roomFollowers };
       // Danh sach phong phai khop dung file sao luu: phong tu tao khong co
       // trong file thi go khoi danh sach dang chay, tranh phong da xoa song lai.
       [...rooms.keys()].forEach(n => {
