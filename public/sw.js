@@ -1,4 +1,21 @@
-// Service worker toi thieu de trinh duyet cho phep cai app ra man hinh chinh
+// Service worker: cai app ra man hinh + nhan thong bao day khi thoat app
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', () => {});
+self.addEventListener('push', (e) => {
+  let data = { title: 'Yahoo Chat', body: 'Bạn có tin nhắn mới' };
+  try { data = e.data.json(); } catch (err) {}
+  e.waitUntil(self.registration.showNotification(data.title, {
+    body: data.body,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    vibrate: [200, 100, 200]
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window' }).then(list => {
+    for (const c of list) if ('focus' in c) return c.focus();
+    return clients.openWindow('/');
+  }));
+});

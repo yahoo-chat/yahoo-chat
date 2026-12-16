@@ -20,13 +20,14 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------- Luu tai khoan vao file data.json ----------
 const DATA_FILE = path.join(__dirname, 'data.json');
-let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {} }; // nick -> { passHash, status, avatar }
+let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {}, vapid: null, pushSubs: {} }; // nick -> { passHash, status, avatar }
 try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {}
 if (!db.banned) db.banned = [];
 if (!db.history) db.history = {};
 if (!Array.isArray(db.rooms)) db.rooms = [];
 if (!db.roomAvatars || typeof db.roomAvatars !== 'object') db.roomAvatars = {};
 if (!db.roomManagers || typeof db.roomManagers !== 'object') db.roomManagers = {};
+if (!db.pushSubs || typeof db.pushSubs !== 'object') db.pushSubs = {};
 let saveTimer = null;
 function saveDb() {
   // Gom nhieu lan ghi lai thanh mot (lich su co anh nen file kha lon)
@@ -68,6 +69,22 @@ function avatarHopLe(a) {
   if (typeof a !== 'string') return false;
   if (a.startsWith('data:image')) return anhHopLe(a, 80000);
   return a.length <= 8 && !/[<>"'&]/.test(a); // emoji ngan
+}
+
+// ---------- Thong bao day (push) khi thoat app ----------
+const webpush = require('web-push');
+if (!db.vapid) { db.vapid = webpush.generateVAPIDKeys(); saveDb(); }
+webpush.setVapidDetails('mailto:admin@vietbaohiem.life', db.vapid.publicKey, db.vapid.privateKey);
+function guiPush(nick, title, body) {
+  const subs = db.pushSubs[nick] || [];
+  subs.forEach(sub => {
+    webpush.sendNotification(sub, JSON.stringify({ title, body })).catch(err => {
+      if (err.statusCode === 404 || err.statusCode === 410) {
+        db.pushSubs[nick] = (db.pushSubs[nick] || []).filter(x => x.endpoint !== sub.endpoint);
+        saveDb();
+      }
+    });
+  });
 }
 
 // ---------- Trang thai online ----------
@@ -131,7 +148,7 @@ io.on('connection', (socket) => {
     myNick = nick;
     online.set(socket.id, nick);
     socket.join('user:' + nick);
-    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick), profile: db.users[nick].profile || {} });
+    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick), profile: db.users[nick].profile || {}, vapidKey: db.vapid.publicKey });
     phatDanhSach();
     socket.emit('room-list', danhSachPhong());
     const lichSuCuaToi = {};
@@ -150,6 +167,7 @@ io.on('connection', (socket) => {
     const msg = { from: myNick, to, avatar: db.users[myNick].avatar, status: db.users[myNick].status, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu(khoaCap(myNick, to), msg);
     io.to('user:' + to).emit('chat', msg);
+    if (to !== myNick) guiPush(to, 'Yahoo Chat: ' + myNick, msg.text || 'Đã gửi một ảnh');
     socket.emit('chat', msg); // hien lai cho chinh minh
   });
 
@@ -188,6 +206,12 @@ io.on('connection', (socket) => {
     phatDanhSachPhong(); phatThanhVien(room);
     io.to('room:' + room).emit('room-system', { room, text: nick ? `${nick} được chỉ định làm quản lý phòng` : 'Phòng không còn quản lý' });
     cb && cb({ ok: true });
+  });
+
+  socket.on('push-subscribe', (sub) => {
+    if (!myNick || !sub || typeof sub.endpoint !== 'string') return;
+    const list = db.pushSubs[myNick] = db.pushSubs[myNick] || [];
+    if (!list.some(x => x.endpoint === sub.endpoint)) { list.push(sub); saveDb(); }
   });
 
   socket.on('get-rooms', () => socket.emit('room-list', danhSachPhong()));
@@ -258,6 +282,9 @@ io.on('connection', (socket) => {
                   text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu('room:' + room, msg);
     io.to('room:' + room).emit('room-chat', msg);
+    rooms.get(room).forEach(nick => {
+      if (nick !== myNick) guiPush(nick, 'Yahoo Chat: ' + myNick + ' trong phòng ' + room, msg.text || 'Đã gửi một ảnh');
+    });
   });
 
   socket.on('room-buzz', ({ room }) => {
@@ -357,7 +384,7 @@ io.on('connection', (socket) => {
           if (typeof nick === 'string' && NICK_HOP_LE.test(nick)) roomManagers[String(n).slice(0, 40)] = nick;
         }
       }
-      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers };
+      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers, vapid: db.vapid, pushSubs: db.pushSubs };
       // Danh sach phong phai khop dung file sao luu: phong tu tao khong co
       // trong file thi go khoi danh sach dang chay, tranh phong da xoa song lai.
       [...rooms.keys()].forEach(n => {

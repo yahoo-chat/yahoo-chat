@@ -204,10 +204,11 @@
 </div>
 
 <script>
-const socket = io();
+const socket = io({ transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 3000 });
 let me = null, dangChat = null, dangPhong = null, isAdmin = false, banBe = {}, hoSoCuaToi = {}, phongInfo = {};
 const lichSu = {};   // nick -> [html]
 const chuaDoc = {};  // nick -> so tin chua doc
+setInterval(() => { fetch('/manifest.json').catch(() => {}); }, 4 * 60 * 1000);
 const EMOS = ['😀','😂','😍','😎','😭','😡','👍','❤️','🙏','🎉','🍻','🚗'];
 
 document.getElementById('emos').innerHTML =
@@ -220,7 +221,7 @@ function dangNhap() {
   localStorage.setItem('yahoo-pass', password);
   socket.emit('login', { nick, password }, (res) => {
     if (!res.ok) { localStorage.removeItem('yahoo-pass'); document.getElementById('loginErr').textContent = res.error; return; }
-    me = res.nick; isAdmin = !!res.isAdmin; hoSoCuaToi = res.profile || {}; xinQuyenThongBao();
+    me = res.nick; isAdmin = !!res.isAdmin; hoSoCuaToi = res.profile || {}; xinQuyenThongBao(); dangKyPush(res.vapidKey);
     document.getElementById('adminBar').classList.toggle('hidden', !isAdmin);
     document.getElementById('myNick').textContent = me;
     veAvatarCuaToi(res.avatar);
@@ -650,6 +651,20 @@ function saoChepLink() {
 }
 function xinQuyenThongBao() {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+}
+async function dangKyPush(vapidKey) {
+  try {
+    if (!vapidKey || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (Notification.permission === 'default') await Notification.requestPermission();
+    if (Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const key = Uint8Array.from(atob(vapidKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    }
+    socket.emit('push-subscribe', sub.toJSON());
+  } catch (e) {}
 }
 function thongBaoTinMoi(tieuDe, noiDung) {
   if (!document.hidden) return;
