@@ -24,7 +24,14 @@ let db = { users: {}, banned: [], history: {} }; // nick -> { passHash, status, 
 try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {}
 if (!db.banned) db.banned = [];
 if (!db.history) db.history = {};
-function saveDb() { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); }
+let saveTimer = null;
+function saveDb() {
+  // Gom nhieu lan ghi lai thanh mot (lich su co anh nen file kha lon)
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
+  }, 400);
+}
 function hash(pw) { return crypto.createHash('sha256').update('yahoo-' + pw).digest('hex'); }
 
 // ---------- Quan tri & loc noi dung ----------
@@ -45,6 +52,20 @@ function luuLichSu(key, msg) {
   saveDb();
 }
 function khoaCap(a, b) { return [a, b].sort().join('|'); }
+
+// ---------- Kiem tra du lieu nguoi dung gui len (chong chen ma doc) ----------
+// Nick chi gom chu, so, dau _ . - (khong chua dau nhay, ngoac, the HTML...)
+const NICK_HOP_LE = /^[\p{L}\p{N}_.\-]{1,30}$/u;
+// Anh chi chap nhan data URL base64 dung chuan, khong chua ky tu la
+const ANH_HOP_LE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+function anhHopLe(image, maxLen) {
+  return typeof image === 'string' && image.length <= maxLen && ANH_HOP_LE.test(image);
+}
+function avatarHopLe(a) {
+  if (typeof a !== 'string') return false;
+  if (a.startsWith('data:image')) return anhHopLe(a, 80000);
+  return a.length <= 8 && !/[<>"'&]/.test(a); // emoji ngan
+}
 
 // ---------- Trang thai online ----------
 const online = new Map(); // socketId -> nick
@@ -79,10 +100,18 @@ function phatThanhVien(room) {
 
 io.on('connection', (socket) => {
   let myNick = null;
+  let lanGuiCuoi = 0;
+  function quaNhanh() { // chong spam tin/buzz
+    const now = Date.now();
+    if (now - lanGuiCuoi < 300) return true;
+    lanGuiCuoi = now;
+    return false;
+  }
 
   socket.on('login', ({ nick, password }, cb) => {
     nick = (nick || '').trim().slice(0, 30);
     if (!nick || !password) return cb({ ok: false, error: 'Nhập đủ nick và mật khẩu' });
+    if (!NICK_HOP_LE.test(nick)) return cb({ ok: false, error: 'Nick chỉ gồm chữ, số và dấu _ . - (không dấu cách, không ký tự đặc biệt)' });
     if (db.banned.includes(nick)) return cb({ ok: false, error: 'Tài khoản này đã bị quản trị viên khóa' });
     if (db.users[nick]) {
       if (db.users[nick].passHash !== hash(password))
@@ -99,30 +128,32 @@ io.on('connection', (socket) => {
     socket.emit('room-list', danhSachPhong());
     const lichSuCuaToi = {};
     Object.entries(db.history).forEach(([key, msgs]) => {
-      if (key.startsWith('room:') || key.split('|').includes(nick)) lichSuCuaToi[key] = msgs;
+      // Chi gui lich su chat rieng cua chinh minh; lich su phong gui khi vao phong
+      if (!key.startsWith('room:') && key.split('|').includes(nick)) lichSuCuaToi[key] = msgs;
     });
     socket.emit('history', lichSuCuaToi);
     socket.broadcast.emit('system', `${nick} vừa đăng nhập`);
   });
 
   socket.on('chat', ({ to, text, image }) => {
-    if (!myNick || !to || (!text && !image)) return;
-    if (image && (typeof image !== 'string' || !image.startsWith('data:image') || image.length > 900000)) return;
-    const msg = { from: myNick, to, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
+    if (!myNick || !to || (!text && !image) || quaNhanh()) return;
+    if (!db.users[to]) return;
+    if (image && !anhHopLe(image, 900000)) return;
+    const msg = { from: myNick, to, avatar: db.users[myNick].avatar, status: db.users[myNick].status, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu(khoaCap(myNick, to), msg);
     io.to('user:' + to).emit('chat', msg);
     socket.emit('chat', msg); // hien lai cho chinh minh
   });
 
   socket.on('buzz', ({ to }) => {
-    if (!myNick || !to) return;
+    if (!myNick || !to || quaNhanh()) return;
     io.to('user:' + to).emit('buzz', { from: myNick });
   });
 
   socket.on('set-status', ({ status, avatar }) => {
     if (!myNick) return;
-    if (typeof status === 'string') db.users[myNick].status = status.slice(0, 80);
-    if (typeof avatar === 'string' && avatar.length <= 80000) db.users[myNick].avatar = avatar;
+    if (typeof status === 'string') db.users[myNick].status = locTuBay(status).slice(0, 80);
+    if (avatarHopLe(avatar)) db.users[myNick].avatar = avatar;
     saveDb();
     phatDanhSach();
   });
@@ -132,7 +163,7 @@ io.on('connection', (socket) => {
 
   socket.on('create-room', ({ name }, cb) => {
     if (!myNick) return;
-    name = String(name || '').trim().slice(0, 40);
+    name = locTuBay(String(name || '').trim()).slice(0, 40);
     if (!name) return cb && cb({ ok: false, error: 'Nhập tên phòng' });
     if (!rooms.has(name)) rooms.set(name, new Set());
     phatDanhSachPhong();
@@ -143,6 +174,7 @@ io.on('connection', (socket) => {
     if (!myNick || !rooms.has(name)) return;
     rooms.get(name).add(myNick);
     socket.join('room:' + name);
+    socket.emit('room-history', { room: name, msgs: db.history['room:' + name] || [] });
     io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã vào phòng` });
     phatDanhSachPhong(); phatThanhVien(name);
   });
@@ -156,8 +188,9 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room-chat', ({ room, text, image }) => {
-    if (!myNick || !rooms.has(room) || (!text && !image)) return;
-    if (image && (typeof image !== 'string' || !image.startsWith('data:image') || image.length > 900000)) return;
+    if (!myNick || !rooms.has(room) || (!text && !image) || quaNhanh()) return;
+    if (!rooms.get(room).has(myNick)) return; // phai o trong phong moi chat duoc
+    if (image && !anhHopLe(image, 900000)) return;
     const msg = { room, from: myNick, avatar: db.users[myNick].avatar, status: db.users[myNick].status,
                   text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu('room:' + room, msg);
@@ -165,7 +198,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room-buzz', ({ room }) => {
-    if (!myNick || !rooms.has(room)) return;
+    if (!myNick || !rooms.has(room) || quaNhanh()) return;
     socket.to('room:' + room).emit('room-buzz', { room, from: myNick });
   });
 
@@ -177,7 +210,7 @@ io.on('connection', (socket) => {
     io.in('user:' + nick).socketsLeave('room:' + room);
     io.to('user:' + nick).emit('kicked-room', { room });
     io.to('room:' + room).emit('room-system', { room, text: `${nick} đã bị quản trị viên mời ra khỏi phòng` });
-    phatDanhSachPhong();
+    phatDanhSachPhong(); phatThanhVien(room);
   });
 
   socket.on('ban-user', ({ nick }) => {
@@ -203,6 +236,8 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     if (myNick) {
       online.delete(socket.id);
+      // Dang nhap ca dien thoai lan may tinh: dong mot noi thi noi kia van online trong phong
+      if ([...online.values()].includes(myNick)) { phatDanhSach(); return; }
       rooms.forEach((members, name) => {
         if (members.delete(myNick)) {
           io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã rời phòng` });

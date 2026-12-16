@@ -170,7 +170,7 @@
 
 <script>
 const socket = io();
-let me = null, dangChat = null, dangPhong = null, isAdmin = false;
+let me = null, dangChat = null, dangPhong = null, isAdmin = false, banBe = {};
 const lichSu = {};   // nick -> [html]
 const chuaDoc = {};  // nick -> so tin chua doc
 const EMOS = ['😀','😂','😍','😎','😭','😡','👍','❤️','🙏','🎉','🍻','🚗'];
@@ -184,7 +184,7 @@ function dangNhap() {
   localStorage.setItem('yahoo-nick', nick);
   localStorage.setItem('yahoo-pass', password);
   socket.emit('login', { nick, password }, (res) => {
-    if (!res.ok) { document.getElementById('loginErr').textContent = res.error; return; }
+    if (!res.ok) { localStorage.removeItem('yahoo-pass'); document.getElementById('loginErr').textContent = res.error; return; }
     me = res.nick; isAdmin = !!res.isAdmin;
     document.getElementById('myNick').textContent = me;
     veAvatarCuaToi(res.avatar);
@@ -208,36 +208,51 @@ document.getElementById('myStatus').addEventListener('keydown', e => {
 });
 
 socket.on('buddy-list', (list) => {
+  list.forEach(b => banBe[b.nick] = b);
+  if (dangChat && banBe[dangChat]) veTieuDeChatRieng(dangChat);
   const el = document.getElementById('buddyList');
   el.innerHTML = list.filter(b => b.nick !== me).map(b => `
-    <div class="buddy ${b.nick === dangChat ? 'active' : ''}" onclick="moChat('${b.nick.replace(/'/g, "\\'")}')">
+    <div class="buddy ${b.nick === dangChat ? 'active' : ''}" onclick="moChat(${attrArg(b.nick)})">
       <span class="dot ${b.online ? 'on' : ''}"></span>
       <span class="ava">${avaHtml(b.avatar)}</span>
       <span><div class="name">${esc(b.nick)}</div><div class="st">${esc(b.status || (b.online ? 'Đang online' : 'Offline'))}</div></span>
       ${chuaDoc[b.nick] ? `<span class="badge">${chuaDoc[b.nick]}</span>` : ''}
-      ${isAdmin ? `<button class="banBtn" title="Khóa tài khoản này" onclick="event.stopPropagation();khoaTaiKhoan('${b.nick.replace(/'/g, "\\'")}')">🚫 Khóa</button>` : ''}
+      ${isAdmin ? `<button class="banBtn" title="Khóa tài khoản này" onclick="event.stopPropagation();khoaTaiKhoan(${attrArg(b.nick)})">🚫 Khóa</button>` : ''}
     </div>`).join('') || '<p style="color:#888;font-size:13px;padding:8px">Chưa có ai khác. Gửi link cho bạn bè vào đăng ký nick nhé!</p>';
 });
 
 function avaHtml(a) {
-  return (a && a.startsWith('data:image')) ? `<img src="${a}">` : esc(a || '😀');
+  return anhOk(a) ? `<img src="${a}">` : esc(a || '😀');
 }
 function veAvatarCuaToi(a) {
   const el = document.getElementById('myAva');
-  if (a && a.startsWith('data:image')) el.innerHTML = `<img src="${a}">`;
+  if (anhOk(a)) el.innerHTML = `<img src="${a}">`;
   else if (a && a !== '😀') el.innerHTML = `<span style="font-size:30px">${esc(a)}</span>`;
   else el.innerHTML = '📷<small>Đổi avt</small>';
 }
 function quayLai() { document.getElementById('app').classList.remove('chat-open'); }
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+// Tham so an toan khi chen vao onclick="...": JSON + ma hoa dau nhay
+function attrArg(s) { return JSON.stringify(String(s)).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+const ANH_OK = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+function anhOk(a) { return typeof a === 'string' && ANH_OK.test(a); }
 
+function veTieuDeChatRieng(nick) {
+  const b = banBe[nick] || {};
+  const ava = anhOk(b.avatar)
+    ? `<img class="avaMini" src="${b.avatar}">` : `<span>${esc(b.avatar || '😀')}</span> `;
+  const st = b.status ? ` <span class="stMini" style="color:#f0d7ff">(${esc(b.status)})</span>` : '';
+  const on = b.online ? ' <span class="stMini" style="color:#9f9">● online</span>'
+                      : ' <span class="stMini" style="color:#ccc">● offline</span>';
+  document.getElementById('chatWith').innerHTML = ava + esc(nick) + st + on;
+}
 function moChat(nick) {
   if (dangPhong) { socket.emit('leave-room', { name: dangPhong }); dangPhong = null; }
   dangChat = nick; chuaDoc[nick] = 0;
   document.getElementById('empty').classList.add('hidden');
   const box = document.getElementById('chatBox');
   box.classList.remove('hidden');
-  document.getElementById('chatWith').textContent = '💬 ' + nick;
+  veTieuDeChatRieng(nick);
   document.getElementById('kickBtn').classList.add('hidden');
   document.getElementById('memberBar').classList.add('hidden');
   document.getElementById('app').classList.add('chat-open');
@@ -262,7 +277,7 @@ function cuonXuong() { const m = document.getElementById('msgs'); m.scrollTop = 
 socket.on('chat', (msg) => {
   const doiPhuong = msg.from === me ? msg.to : msg.from;
   const cls = msg.from === me ? 'me' : 'them';
-  themTin(doiPhuong, `<div class="msg ${cls}"><span class="who">${esc(msg.from)}:</span> ${esc(msg.text)}${msg.image ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`);
+  themTin(doiPhuong, veTinRieng(msg));
   if (msg.from !== me) beep(880);
 });
 
@@ -316,7 +331,7 @@ function xuLyFileAva(e) {
 // ---------- Phong chat ----------
 socket.on('room-list', (list) => {
   document.getElementById('roomList').innerHTML = list.map(r => `
-    <div class="room ${r.name === dangPhong ? 'active' : ''}" onclick="vaoPhong('${r.name.replace(/'/g, "\\'")}')">
+    <div class="room ${r.name === dangPhong ? 'active' : ''}" onclick="vaoPhong(${attrArg(r.name)})">
       <span>🏠</span><span>${esc(r.name)}</span>
       <span class="cnt">${r.count} người</span>
       ${chuaDoc['room:' + r.name] ? `<span class="badge">${chuaDoc['room:' + r.name]}</span>` : ''}
@@ -343,14 +358,21 @@ function vaoPhong(name) {
   cuonXuong();
   document.getElementById('msgInput').focus();
 }
+function veTinRieng(msg) {
+  const cls = msg.from === me ? 'me' : 'them';
+  const ava = anhOk(msg.avatar)
+    ? `<img class="avaMini" src="${msg.avatar}">` : `<span>${esc(msg.avatar || '😀')}</span> `;
+  const st = msg.status ? ` <span class="stMini">(${esc(msg.status)})</span>` : '';
+  return `<div class="msg ${cls}">${ava}<span class="who">${esc(msg.from)}:</span>${st} ${esc(msg.text || '')}${anhOk(msg.image) ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`;
+}
 function veTinPhong(msg) {
   const cls = msg.from === me ? 'me' : 'them';
-  const ava = (msg.avatar && msg.avatar.startsWith('data:image'))
+  const ava = anhOk(msg.avatar)
     ? `<img class="avaMini" src="${msg.avatar}">` : `<span>${esc(msg.avatar || '😀')}</span> `;
   const bamDuoc = msg.from !== me
-    ? ` class="who clickable" title="Bấm để chat riêng" onclick="moChat('${msg.from.replace(/'/g, "\\'")}')"` : ' class="who"';
+    ? ` class="who clickable" title="Bấm để chat riêng" onclick="moChat(${attrArg(msg.from)})"` : ' class="who"';
   const st = msg.status ? ` <span class="stMini">(${esc(msg.status)})</span>` : '';
-  return `<div class="msg ${cls}">${ava}<span${bamDuoc}>${esc(msg.from)}:</span>${st} ${esc(msg.text || '')}${msg.image ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`;
+  return `<div class="msg ${cls}">${ava}<span${bamDuoc}>${esc(msg.from)}:</span>${st} ${esc(msg.text || '')}${anhOk(msg.image) ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`;
 }
 socket.on('room-chat', (msg) => {
   themTinPhong(msg.room, veTinPhong(msg));
@@ -361,9 +383,9 @@ socket.on('room-members', ({ room, members }) => {
   const bar = document.getElementById('memberBar');
   bar.classList.remove('hidden');
   bar.innerHTML = '<b>Trong phòng:</b>' + members.map(m => {
-    const ava = (m.avatar && m.avatar.startsWith('data:image'))
+    const ava = anhOk(m.avatar)
       ? `<img src="${m.avatar}">` : `<span>${esc(m.avatar || '😀')}</span>`;
-    const click = m.nick !== me ? ` onclick="moChat('${m.nick.replace(/'/g, "\\'")}')" title="Bấm để chat riêng"` : '';
+    const click = m.nick !== me ? ` onclick="moChat(${attrArg(m.nick)})" title="Bấm để chat riêng"` : '';
     return `<span class="mem"${click}>${ava}${esc(m.nick)}${m.status ? `<span class="st">${esc(m.status)}</span>` : ''}</span>`;
   }).join('');
 });
@@ -393,8 +415,7 @@ function themTinPhong(room, html) {
 // ---------- Lich su chat (luu tren may chu, F5 khong mat) ----------
 socket.on('history', (data) => {
   Object.entries(data).forEach(([key, msgs]) => {
-    const htmls = msgs.map(m => key.startsWith('room:') ? veTinPhong(m) :
-      `<div class="msg ${m.from === me ? 'me' : 'them'}"><span class="who">${esc(m.from)}:</span> ${esc(m.text || '')}${m.image ? `<img class="chatimg" src="${m.image}">` : ''}</div>`);
+    const htmls = msgs.map(m => key.startsWith('room:') ? veTinPhong(m) : veTinRieng(m));
     if (key.startsWith('room:')) {
       lichSu[key] = htmls;
     } else {
@@ -416,13 +437,24 @@ function kichKhoiPhong() {
   const nick = prompt('Nhập nick muốn mời ra khỏi phòng "' + dangPhong + '":');
   if (nick) socket.emit('kick-room', { room: dangPhong, nick: nick.trim() });
 }
+socket.on('room-history', ({ room, msgs }) => {
+  lichSu['room:' + room] = msgs.map(veTinPhong);
+  if (dangPhong === room) {
+    document.getElementById('msgs').innerHTML = lichSu['room:' + room].join('');
+    cuonXuong();
+  }
+});
 socket.on('kicked-room', ({ room }) => {
   if (dangPhong === room) {
     alert('Bạn đã bị quản trị viên mời ra khỏi phòng "' + room + '"');
-    dangPhong = null; quayLai();
+    dangPhong = null;
+    document.getElementById('chatBox').classList.add('hidden');
+    document.getElementById('empty').classList.remove('hidden');
+    quayLai();
   }
 });
 socket.on('banned', () => {
+  localStorage.removeItem('yahoo-pass');
   alert('Tài khoản của bạn đã bị quản trị viên khóa.');
   location.reload();
 });
