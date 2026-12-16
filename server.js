@@ -67,6 +67,15 @@ function danhSachPhong() {
   return [...rooms.entries()].map(([name, members]) => ({ name, count: members.size }));
 }
 function phatDanhSachPhong() { io.emit('room-list', danhSachPhong()); }
+function phatThanhVien(room) {
+  if (!rooms.has(room)) return;
+  const members = [...rooms.get(room)].map(nick => ({
+    nick,
+    avatar: db.users[nick] ? db.users[nick].avatar : '😀',
+    status: db.users[nick] ? db.users[nick].status : ''
+  }));
+  io.to('room:' + room).emit('room-members', { room, members });
+}
 
 io.on('connection', (socket) => {
   let myNick = null;
@@ -135,7 +144,7 @@ io.on('connection', (socket) => {
     rooms.get(name).add(myNick);
     socket.join('room:' + name);
     io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã vào phòng` });
-    phatDanhSachPhong();
+    phatDanhSachPhong(); phatThanhVien(name);
   });
 
   socket.on('leave-room', ({ name }) => {
@@ -143,13 +152,14 @@ io.on('connection', (socket) => {
     rooms.get(name).delete(myNick);
     socket.leave('room:' + name);
     io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã rời phòng` });
-    phatDanhSachPhong();
+    phatDanhSachPhong(); phatThanhVien(name);
   });
 
   socket.on('room-chat', ({ room, text, image }) => {
     if (!myNick || !rooms.has(room) || (!text && !image)) return;
     if (image && (typeof image !== 'string' || !image.startsWith('data:image') || image.length > 900000)) return;
-    const msg = { room, from: myNick, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
+    const msg = { room, from: myNick, avatar: db.users[myNick].avatar, status: db.users[myNick].status,
+                  text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu('room:' + room, msg);
     io.to('room:' + room).emit('room-chat', msg);
   });
@@ -196,6 +206,7 @@ io.on('connection', (socket) => {
       rooms.forEach((members, name) => {
         if (members.delete(myNick)) {
           io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã rời phòng` });
+          phatThanhVien(name);
         }
       });
       phatDanhSachPhong();

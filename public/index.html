@@ -112,6 +112,17 @@
             padding:4px 9px; font-size:12px; cursor:pointer; flex:none; }
   .msg img.chatimg { max-width:min(320px,70vw); border-radius:10px; display:block; margin-top:4px; }
   #imgBtn { background:#fff !important; color:#7b0099 !important; border:1px solid #c9a6dd !important; padding:0 14px !important; }
+
+  .msg .avaMini { width:26px; height:26px; border-radius:50%; object-fit:cover; vertical-align:-7px; margin-right:5px; }
+  .msg .who.clickable { cursor:pointer; text-decoration:underline dotted; }
+  .msg .stMini { color:#999; font-size:11px; font-weight:normal; }
+  #memberBar { background:#f7ecfc; padding:7px 12px; font-size:13px; display:flex; gap:8px;
+               flex-wrap:wrap; align-items:center; border-bottom:1px solid #e3ccf2; }
+  #memberBar .mem { display:inline-flex; align-items:center; gap:5px; background:#fff; border:1px solid #d9b8ec;
+                    border-radius:16px; padding:3px 11px 3px 4px; cursor:pointer; }
+  #memberBar .mem:hover { background:#f0ddf7; }
+  #memberBar .mem img { width:22px; height:22px; border-radius:50%; object-fit:cover; }
+  #memberBar .mem .st { color:#999; font-size:11px; }
 </style>
 </head>
 <body>
@@ -144,6 +155,7 @@
     <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
     <div id="chatBox" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
       <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
+      <div id="memberBar" class="hidden"></div>
       <div id="msgs"></div>
       <div id="emos"></div>
       <div id="inputRow">
@@ -227,6 +239,7 @@ function moChat(nick) {
   box.classList.remove('hidden');
   document.getElementById('chatWith').textContent = '💬 ' + nick;
   document.getElementById('kickBtn').classList.add('hidden');
+  document.getElementById('memberBar').classList.add('hidden');
   document.getElementById('app').classList.add('chat-open');
   document.getElementById('msgs').innerHTML = (lichSu[nick] || []).join('');
   cuonXuong();
@@ -330,10 +343,29 @@ function vaoPhong(name) {
   cuonXuong();
   document.getElementById('msgInput').focus();
 }
-socket.on('room-chat', (msg) => {
+function veTinPhong(msg) {
   const cls = msg.from === me ? 'me' : 'them';
-  themTinPhong(msg.room, `<div class="msg ${cls}"><span class="who">${esc(msg.from)}:</span> ${esc(msg.text)}${msg.image ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`);
+  const ava = (msg.avatar && msg.avatar.startsWith('data:image'))
+    ? `<img class="avaMini" src="${msg.avatar}">` : `<span>${esc(msg.avatar || '😀')}</span> `;
+  const bamDuoc = msg.from !== me
+    ? ` class="who clickable" title="Bấm để chat riêng" onclick="moChat('${msg.from.replace(/'/g, "\\'")}')"` : ' class="who"';
+  const st = msg.status ? ` <span class="stMini">(${esc(msg.status)})</span>` : '';
+  return `<div class="msg ${cls}">${ava}<span${bamDuoc}>${esc(msg.from)}:</span>${st} ${esc(msg.text || '')}${msg.image ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`;
+}
+socket.on('room-chat', (msg) => {
+  themTinPhong(msg.room, veTinPhong(msg));
   if (msg.from !== me) beep(880);
+});
+socket.on('room-members', ({ room, members }) => {
+  if (dangPhong !== room) return;
+  const bar = document.getElementById('memberBar');
+  bar.classList.remove('hidden');
+  bar.innerHTML = '<b>Trong phòng:</b>' + members.map(m => {
+    const ava = (m.avatar && m.avatar.startsWith('data:image'))
+      ? `<img src="${m.avatar}">` : `<span>${esc(m.avatar || '😀')}</span>`;
+    const click = m.nick !== me ? ` onclick="moChat('${m.nick.replace(/'/g, "\\'")}')" title="Bấm để chat riêng"` : '';
+    return `<span class="mem"${click}>${ava}${esc(m.nick)}${m.status ? `<span class="st">${esc(m.status)}</span>` : ''}</span>`;
+  }).join('');
 });
 socket.on('room-system', ({ room, text }) => {
   themTinPhong(room, `<div class="msg sys">${esc(text)}</div>`);
@@ -361,10 +393,8 @@ function themTinPhong(room, html) {
 // ---------- Lich su chat (luu tren may chu, F5 khong mat) ----------
 socket.on('history', (data) => {
   Object.entries(data).forEach(([key, msgs]) => {
-    const htmls = msgs.map(m => {
-      const cls = m.from === me ? 'me' : 'them';
-      return `<div class="msg ${cls}"><span class="who">${esc(m.from)}:</span> ${esc(m.text || '')}${m.image ? `<img class="chatimg" src="${m.image}">` : ''}</div>`;
-    });
+    const htmls = msgs.map(m => key.startsWith('room:') ? veTinPhong(m) :
+      `<div class="msg ${m.from === me ? 'me' : 'them'}"><span class="who">${esc(m.from)}:</span> ${esc(m.text || '')}${m.image ? `<img class="chatimg" src="${m.image}">` : ''}</div>`);
     if (key.startsWith('room:')) {
       lichSu[key] = htmls;
     } else {
