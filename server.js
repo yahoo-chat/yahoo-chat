@@ -9,7 +9,7 @@ const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 2e6 });
+const io = new Server(server, { maxHttpBufferSize: 20e6 });
 const PORT = process.env.PORT || 3000;
 
 app.get('/manifest.json', (req, res) => {
@@ -231,6 +231,56 @@ io.on('connection', (socket) => {
     if (!ADMIN_NICKS.includes(myNick) || !nick) return;
     db.banned = db.banned.filter(n => n !== nick);
     saveDb();
+  });
+
+
+  // ----- Quan tri: sao luu / khoi phuc du lieu -----
+  // Render ban mien phi xoa data.json moi lan cap nhat/khoi dong lai may chu,
+  // nen quan tri tai ban sao luu ve may va khoi phuc lai khi can.
+  socket.on('admin-backup', (cb) => {
+    if (!ADMIN_NICKS.includes(myNick) || typeof cb !== 'function') return;
+    cb({ ok: true, data: db });
+  });
+
+  socket.on('admin-restore', ({ data }, cb) => {
+    if (!ADMIN_NICKS.includes(myNick) || typeof cb !== 'function') return;
+    try {
+      if (!data || typeof data !== 'object' || !data.users || typeof data.users !== 'object')
+        return cb({ ok: false, error: 'File sao lưu không đúng định dạng' });
+      const users = {};
+      for (const [nick, u] of Object.entries(data.users).slice(0, 500)) {
+        if (!NICK_HOP_LE.test(nick) || !u || !/^[a-f0-9]{64}$/.test(u.passHash || '')) continue;
+        users[nick] = {
+          passHash: u.passHash,
+          status: locTuBay(String(u.status || '')).slice(0, 80),
+          avatar: avatarHopLe(u.avatar) ? u.avatar : '😀'
+        };
+      }
+      const banned = Array.isArray(data.banned)
+        ? data.banned.filter(n => typeof n === 'string' && NICK_HOP_LE.test(n)).slice(0, 500) : [];
+      const history = {};
+      if (data.history && typeof data.history === 'object') {
+        for (const [key, msgs] of Object.entries(data.history).slice(0, 500)) {
+          if (!Array.isArray(msgs)) continue;
+          history[String(key).slice(0, 120)] = msgs.slice(-50).filter(m => m && typeof m === 'object').map(m => ({
+            room: typeof m.room === 'string' ? m.room.slice(0, 40) : undefined,
+            from: typeof m.from === 'string' ? m.from.slice(0, 30) : '',
+            to: typeof m.to === 'string' ? m.to.slice(0, 30) : undefined,
+            avatar: avatarHopLe(m.avatar) ? m.avatar : '😀',
+            status: locTuBay(String(m.status || '')).slice(0, 80),
+            text: locTuBay(String(m.text || '')).slice(0, 1000),
+            image: anhHopLe(m.image, 900000) ? m.image : null,
+            time: typeof m.time === 'number' ? m.time : Date.now()
+          }));
+        }
+      }
+      db = { users, banned, history };
+      saveDb();
+      phatDanhSach(); phatDanhSachPhong();
+      cb({ ok: true, users: Object.keys(users).length, banned: banned.length });
+    } catch (e) {
+      cb({ ok: false, error: 'Không khôi phục được, kiểm tra lại file sao lưu' });
+    }
   });
 
   socket.on('disconnect', () => {

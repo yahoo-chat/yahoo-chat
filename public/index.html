@@ -11,7 +11,36 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<script src="/socket.io/socket.io.js"></script>
+<script src="/socket.io/socket.io.js">
+// ----- Quan tri: sao luu / khoi phuc (Render mien phi xoa du lieu khi cap nhat) -----
+function saoLuuDuLieu() {
+  socket.emit('admin-backup', (res) => {
+    if (!res || !res.ok) return alert('Không sao lưu được, thử lại sau.');
+    const blob = new Blob([JSON.stringify(res.data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'yahoo-chat-sao-luu-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    alert('Đã tải file sao lưu về máy. Giữ file này riêng tư, đừng gửi cho người khác.');
+  });
+}
+document.getElementById('restoreFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!confirm('Khôi phục sẽ thay toàn bộ tài khoản, danh sách khóa và lịch sử chat hiện tại bằng dữ liệu trong file sao lưu. Tiếp tục?')) return;
+  file.text().then(txt => {
+    let data;
+    try { data = JSON.parse(txt); } catch (err) { return alert('File không đúng định dạng sao lưu.'); }
+    socket.emit('admin-restore', { data }, (res) => {
+      if (!res || !res.ok) return alert((res && res.error) || 'Không khôi phục được.');
+      alert('Khôi phục xong: ' + res.users + ' tài khoản, ' + res.banned + ' nick bị khóa. Trang sẽ tải lại.');
+      location.reload();
+    });
+  });
+});
+</script>
 <style>
   * { box-sizing: border-box; font-family: Tahoma, Verdana, sans-serif; }
   body { margin:0; background: linear-gradient(180deg,#7b0099,#3d0052); min-height:100vh; }
@@ -144,6 +173,11 @@
         <span class="nick" id="myNick"></span>
       </div>
       <input id="myStatus" placeholder="Status của bạn... (Enter để lưu)">
+      <div id="adminBar" class="hidden" style="margin-top:8px;display:flex;gap:6px">
+        <button onclick="saoLuuDuLieu()" style="flex:1;background:#fff;color:#7b0099;border:0;border-radius:6px;padding:7px 4px;font-weight:bold;cursor:pointer;font-size:12px">💾 Sao lưu dữ liệu</button>
+        <button onclick="document.getElementById('restoreFile').click()" style="flex:1;background:#fff;color:#7b0099;border:0;border-radius:6px;padding:7px 4px;font-weight:bold;cursor:pointer;font-size:12px">♻️ Khôi phục</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" class="hidden">
+      </div>
     </div>
     <div id="buddyList"></div>
     <div id="rooms">
@@ -186,6 +220,7 @@ function dangNhap() {
   socket.emit('login', { nick, password }, (res) => {
     if (!res.ok) { localStorage.removeItem('yahoo-pass'); document.getElementById('loginErr').textContent = res.error; return; }
     me = res.nick; isAdmin = !!res.isAdmin;
+    document.getElementById('adminBar').classList.toggle('hidden', !isAdmin);
     document.getElementById('myNick').textContent = me;
     veAvatarCuaToi(res.avatar);
     document.getElementById('myStatus').value = res.status || '';
