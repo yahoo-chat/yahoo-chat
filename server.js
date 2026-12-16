@@ -79,8 +79,10 @@ webpush.setVapidDetails('mailto:admin@vietbaohiem.life', db.vapid.publicKey, db.
 function guiPush(nick, title, body) {
   const subs = db.pushSubs[nick] || [];
   subs.forEach(sub => {
-    webpush.sendNotification(sub, JSON.stringify({ title, body })).catch(err => {
-      if (err.statusCode === 404 || err.statusCode === 410) {
+    // TTL 1 ngay + urgency high: may tat/offline lau van nhan duoc khi mo lai
+    webpush.sendNotification(sub, JSON.stringify({ title, body }), { TTL: 86400, urgency: 'high' }).catch(err => {
+      // 400/401/403: dang ky cu khong con khop khoa bao mat cua may chu -> bo
+      if ([400, 401, 403, 404, 410].includes(err.statusCode)) {
         db.pushSubs[nick] = (db.pushSubs[nick] || []).filter(x => x.endpoint !== sub.endpoint);
         saveDb();
       }
@@ -209,11 +211,16 @@ io.on('connection', (socket) => {
     cb && cb({ ok: true });
   });
 
-  socket.on('push-subscribe', (sub) => {
+  socket.on('push-subscribe', (payload) => {
+    // payload: { sub, test } — ban cu gui thang sub, van nhan duoc
+    const sub = payload && payload.sub ? payload.sub : payload;
+    const guiThu = !!(payload && payload.test);
     if (!myNick || !sub || typeof sub.endpoint !== 'string') return;
     const list = db.pushSubs[myNick] = db.pushSubs[myNick] || [];
     if (!list.some(x => x.endpoint === sub.endpoint)) { list.push(sub); saveDb(); }
-    guiPush(myNick, 'Yahoo Chat', 'Thông báo đã bật thành công! Có tin nhắn mới bạn sẽ nhận được như thế này.');
+    // Chi gui thong bao thu khi nguoi dung bam nut Bat thong bao,
+    // khong gui moi lan dang nhap (se thanh spam)
+    if (guiThu) guiPush(myNick, 'Yahoo Chat', 'Thông báo đã bật thành công! Có tin nhắn mới bạn sẽ nhận được như thế này.');
   });
 
   socket.on('get-rooms', () => socket.emit('room-list', danhSachPhong()));
@@ -251,6 +258,8 @@ io.on('connection', (socket) => {
     rooms.delete(name);
     db.rooms = db.rooms.filter(n => n !== name);
     delete db.roomAvatars[name];
+    delete db.roomManagers[name];
+    delete db.roomFollowers[name];
     delete db.history['room:' + name];
     saveDb();
     io.in('room:' + name).socketsLeave('room:' + name);
@@ -388,7 +397,34 @@ io.on('connection', (socket) => {
           if (typeof nick === 'string' && NICK_HOP_LE.test(nick)) roomManagers[String(n).slice(0, 40)] = nick;
         }
       }
-      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers, vapid: db.vapid, pushSubs: db.pushSubs, roomFollowers: db.roomFollowers };
+      // Khoa bao mat thong bao + dang ky thong bao cua tung may + nguoi theo
+      // doi phong cung phai khoi phuc tu file sao luu. Neu giu khoa moi cua
+      // may chu sau khi Render xoa du lieu, moi dang ky thong bao cu se lech
+      // khoa va khong ai nhan duoc thong bao nua.
+      let vapid = db.vapid;
+      if (data.vapid && typeof data.vapid.publicKey === 'string' && typeof data.vapid.privateKey === 'string'
+          && data.vapid.publicKey.length >= 80 && data.vapid.privateKey.length >= 40) {
+        vapid = { publicKey: data.vapid.publicKey, privateKey: data.vapid.privateKey };
+      }
+      const pushSubs = {};
+      if (data.pushSubs && typeof data.pushSubs === 'object') {
+        for (const [nick, subs] of Object.entries(data.pushSubs).slice(0, 500)) {
+          if (!NICK_HOP_LE.test(nick) || !Array.isArray(subs)) continue;
+          const hopLe = subs.filter(s => s && typeof s.endpoint === 'string'
+            && s.endpoint.startsWith('https://') && s.keys
+            && typeof s.keys.p256dh === 'string' && typeof s.keys.auth === 'string').slice(0, 10);
+          if (hopLe.length) pushSubs[nick] = hopLe;
+        }
+      }
+      const roomFollowers = {};
+      if (data.roomFollowers && typeof data.roomFollowers === 'object') {
+        for (const [n, nicks] of Object.entries(data.roomFollowers).slice(0, 100)) {
+          if (Array.isArray(nicks))
+            roomFollowers[String(n).slice(0, 40)] = nicks.filter(x => typeof x === 'string' && NICK_HOP_LE.test(x)).slice(0, 500);
+        }
+      }
+      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers, vapid, pushSubs, roomFollowers };
+      try { webpush.setVapidDetails('mailto:admin@vietbaohiem.life', db.vapid.publicKey, db.vapid.privateKey); } catch (e) {}
       // Danh sach phong phai khop dung file sao luu: phong tu tao khong co
       // trong file thi go khoi danh sach dang chay, tranh phong da xoa song lai.
       [...rooms.keys()].forEach(n => {
