@@ -107,6 +107,11 @@
     #emos span { font-size:24px; margin-right:10px; }
     #login { margin:12vh 16px; }
   }
+
+  .banBtn { margin-left:auto; background:#e33; color:#fff; border:0; border-radius:6px;
+            padding:4px 9px; font-size:12px; cursor:pointer; flex:none; }
+  .msg img.chatimg { max-width:min(320px,70vw); border-radius:10px; display:block; margin-top:4px; }
+  #imgBtn { background:#fff !important; color:#7b0099 !important; border:1px solid #c9a6dd !important; padding:0 14px !important; }
 </style>
 </head>
 <body>
@@ -138,10 +143,12 @@
   <div id="chatArea">
     <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
     <div id="chatBox" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></div>
+      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
       <div id="msgs"></div>
       <div id="emos"></div>
       <div id="inputRow">
+        <button id="imgBtn" title="Gửi ảnh" onclick="document.getElementById('imgFile').click()">🖼️</button>
+        <input type="file" id="imgFile" accept="image/*" class="hidden">
         <input id="msgInput" placeholder="Nhập tin nhắn rồi Enter...">
         <button onclick="guiTin()">Gửi</button>
       </div>
@@ -151,7 +158,7 @@
 
 <script>
 const socket = io();
-let me = null, dangChat = null, dangPhong = null;
+let me = null, dangChat = null, dangPhong = null, isAdmin = false;
 const lichSu = {};   // nick -> [html]
 const chuaDoc = {};  // nick -> so tin chua doc
 const EMOS = ['😀','😂','😍','😎','😭','😡','👍','❤️','🙏','🎉','🍻','🚗'];
@@ -164,7 +171,7 @@ function dangNhap() {
   const password = document.getElementById('pass').value;
   socket.emit('login', { nick, password }, (res) => {
     if (!res.ok) { document.getElementById('loginErr').textContent = res.error; return; }
-    me = res.nick;
+    me = res.nick; isAdmin = !!res.isAdmin;
     document.getElementById('myNick').textContent = me;
     veAvatarCuaToi(res.avatar);
     document.getElementById('myStatus').value = res.status || '';
@@ -185,6 +192,7 @@ socket.on('buddy-list', (list) => {
       <span class="ava">${avaHtml(b.avatar)}</span>
       <span><div class="name">${esc(b.nick)}</div><div class="st">${esc(b.status || (b.online ? 'Đang online' : 'Offline'))}</div></span>
       ${chuaDoc[b.nick] ? `<span class="badge">${chuaDoc[b.nick]}</span>` : ''}
+      ${isAdmin ? `<button class="banBtn" title="Khóa tài khoản này" onclick="event.stopPropagation();khoaTaiKhoan('${b.nick.replace(/'/g, "\\'")}')">🚫 Khóa</button>` : ''}
     </div>`).join('') || '<p style="color:#888;font-size:13px;padding:8px">Chưa có ai khác. Gửi link cho bạn bè vào đăng ký nick nhé!</p>';
 });
 
@@ -207,6 +215,7 @@ function moChat(nick) {
   const box = document.getElementById('chatBox');
   box.classList.remove('hidden');
   document.getElementById('chatWith').textContent = '💬 ' + nick;
+  document.getElementById('kickBtn').classList.add('hidden');
   document.getElementById('app').classList.add('chat-open');
   document.getElementById('msgs').innerHTML = (lichSu[nick] || []).join('');
   cuonXuong();
@@ -229,7 +238,7 @@ function cuonXuong() { const m = document.getElementById('msgs'); m.scrollTop = 
 socket.on('chat', (msg) => {
   const doiPhuong = msg.from === me ? msg.to : msg.from;
   const cls = msg.from === me ? 'me' : 'them';
-  themTin(doiPhuong, `<div class="msg ${cls}"><span class="who">${esc(msg.from)}:</span> ${esc(msg.text)}</div>`);
+  themTin(doiPhuong, `<div class="msg ${cls}"><span class="who">${esc(msg.from)}:</span> ${esc(msg.text)}${msg.image ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`);
   if (msg.from !== me) beep(880);
 });
 
@@ -304,6 +313,7 @@ function vaoPhong(name) {
   document.getElementById('empty').classList.add('hidden');
   document.getElementById('chatBox').classList.remove('hidden');
   document.getElementById('chatWith').textContent = '🏠 Phòng: ' + name;
+  document.getElementById('kickBtn').classList.toggle('hidden', !isAdmin);
   document.getElementById('app').classList.add('chat-open');
   document.getElementById('msgs').innerHTML = (lichSu['room:' + name] || []).join('');
   cuonXuong();
@@ -311,7 +321,7 @@ function vaoPhong(name) {
 }
 socket.on('room-chat', (msg) => {
   const cls = msg.from === me ? 'me' : 'them';
-  themTinPhong(msg.room, `<div class="msg ${cls}"><span class="who">${esc(msg.from)}:</span> ${esc(msg.text)}</div>`);
+  themTinPhong(msg.room, `<div class="msg ${cls}"><span class="who">${esc(msg.from)}:</span> ${esc(msg.text)}${msg.image ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`);
   if (msg.from !== me) beep(880);
 });
 socket.on('room-system', ({ room, text }) => {
@@ -334,6 +344,46 @@ function themTinPhong(room, html) {
     socket.emit('get-rooms');
   }
 }
+
+
+// ---------- Quan tri & gui anh ----------
+function khoaTaiKhoan(nick) {
+  if (!confirm(`Khóa tài khoản "${nick}"? Người này sẽ bị đăng xuất ngay, avatar bị xóa và không đăng nhập lại được.`)) return;
+  socket.emit('ban-user', { nick });
+}
+function kichKhoiPhong() {
+  if (!dangPhong) return;
+  const nick = prompt('Nhập nick muốn mời ra khỏi phòng "' + dangPhong + '":');
+  if (nick) socket.emit('kick-room', { room: dangPhong, nick: nick.trim() });
+}
+socket.on('kicked-room', ({ room }) => {
+  if (dangPhong === room) {
+    alert('Bạn đã bị quản trị viên mời ra khỏi phòng "' + room + '"');
+    dangPhong = null; quayLai();
+  }
+});
+socket.on('banned', () => {
+  alert('Tài khoản của bạn đã bị quản trị viên khóa.');
+  location.reload();
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'imgFile') return;
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || (!dangChat && !dangPhong)) return;
+  const img = new Image();
+  img.onload = () => {
+    const max = 900;
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.82);
+    if (dangPhong) socket.emit('room-chat', { room: dangPhong, text: '', image: data });
+    else socket.emit('chat', { to: dangChat, text: '', image: data });
+  };
+  img.src = URL.createObjectURL(file);
+});
 
 function guiTin() {
   const input = document.getElementById('msgInput');
