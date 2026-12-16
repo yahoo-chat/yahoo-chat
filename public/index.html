@@ -248,16 +248,23 @@ socket.on('system', (text) => {
 
 // ---------- Doi avatar ----------
 const AVA_EMOS = ['😀','😎','😍','🤠','🥳','😺','🐶','🦁','🚗','⚽','🎸','🌸'];
-document.getElementById('avaGrid').innerHTML =
-  AVA_EMOS.map(e => `<span onclick="chonAva('${e}')">${e}</span>`).join('');
-function moAva() { document.getElementById('avaPicker').classList.remove('hidden'); }
+let avaDaGan = false;
+function moAva() {
+  if (!avaDaGan) {
+    avaDaGan = true;
+    document.getElementById('avaGrid').innerHTML =
+      AVA_EMOS.map(e => `<span onclick="chonAva('${e}')">${e}</span>`).join('');
+    document.getElementById('avaFile').addEventListener('change', xuLyFileAva);
+  }
+  document.getElementById('avaPicker').classList.remove('hidden');
+}
 function dongAva() { document.getElementById('avaPicker').classList.add('hidden'); }
 function chonAva(a) {
   socket.emit('set-status', { avatar: a });
   veAvatarCuaToi(a);
   dongAva();
 }
-document.getElementById('avaFile').addEventListener('change', (e) => {
+function xuLyFileAva(e) {
   const file = e.target.files[0];
   if (!file) return;
   const img = new Image();
@@ -270,7 +277,8 @@ document.getElementById('avaFile').addEventListener('change', (e) => {
     chonAva(c.toDataURL('image/jpeg', 0.8));
   };
   img.src = URL.createObjectURL(file);
-});
+  e.target.value = '';
+}
 
 // ---------- Phong chat ----------
 socket.on('room-list', (list) => {
