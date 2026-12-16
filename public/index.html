@@ -57,7 +57,6 @@
   #empty { flex:1; display:flex; align-items:center; justify-content:center; color:#7b0099; font-size:16px; padding:20px; text-align:center; }
   @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-8px,4px)} 40%{transform:translate(8px,-4px)} 60%{transform:translate(-8px,-4px)} 80%{transform:translate(8px,4px)} }
   .shaking { animation: shake .45s ease-in-out 2; }
-  @media (max-width:700px){ #buddies{width:150px} .buddy .st{display:none} }
 
   #rooms { border-top:2px solid #7b0099; padding:8px; max-height:38%; overflow-y:auto; }
   #rooms h3 { margin:4px 4px 8px; color:#7b0099; font-size:14px; display:flex; justify-content:space-between; align-items:center; }
@@ -75,6 +74,39 @@
   #avaPicker .grid span:hover { transform:scale(1.2); }
   #avaPicker button { margin-top:14px; background:#7b0099; color:#fff; border:0; border-radius:8px; padding:10px 16px; font-weight:bold; cursor:pointer; }
   #avaPicker .close { background:#eee; color:#333; }
+
+  /* O avatar vuong trang - bam de doi anh */
+  #me .top { display:flex; align-items:center; gap:12px; }
+  #myAva { width:52px; height:52px; flex:none; background:#fff; border:2px dashed #d9b8ec;
+           border-radius:10px; display:flex; flex-direction:column; align-items:center;
+           justify-content:center; cursor:pointer; overflow:hidden; color:#7b0099;
+           font-size:19px; line-height:1.1; }
+  #myAva small { font-size:9px; font-weight:bold; }
+  #myAva img { width:100%; height:100%; object-fit:cover; border-radius:8px; }
+  #backBtn { display:none; background:none; border:0; color:#fff; font-size:22px; cursor:pointer; padding:0 8px 0 0; }
+
+  /* ===== Dien thoai: danh sach toan man hinh, bam ban -> chat toan man hinh ===== */
+  @media (max-width:700px){
+    #app { max-width:none; }
+    #buddies { width:100%; border-right:0; }
+    #chatArea { display:none; }
+    #app.chat-open #buddies { display:none; }
+    #app.chat-open #chatArea { display:flex; width:100%; }
+    #backBtn { display:inline-block; }
+    #me input { font-size:15px; padding:9px; }
+    .buddy { padding:13px 10px; }
+    .buddy .name { font-size:16px; }
+    .buddy .st { display:block; max-width:60vw; font-size:13px; }
+    .buddy .ava { font-size:32px; }
+    .room { padding:13px 10px; font-size:16px; }
+    #rooms { max-height:42%; }
+    #chatHead { font-size:17px; padding:14px; }
+    .msg { font-size:16px; }
+    #msgInput { font-size:16px; padding:13px; }
+    #inputRow button { padding:0 22px; font-size:16px; }
+    #emos span { font-size:24px; margin-right:10px; }
+    #login { margin:12vh 16px; }
+  }
 </style>
 </head>
 <body>
@@ -91,7 +123,10 @@
 <div id="app" class="hidden">
   <div id="buddies">
     <div id="me">
-      <div class="nick"><span id="myAva" title="Bấm để đổi avatar" onclick="moAva()">😀</span> <span id="myNick"></span></div>
+      <div class="top">
+        <span id="myAva" title="Bấm để đổi avatar" onclick="moAva()">📷<small>Đổi avt</small></span>
+        <span class="nick" id="myNick"></span>
+      </div>
       <input id="myStatus" placeholder="Status của bạn... (Enter để lưu)">
     </div>
     <div id="buddyList"></div>
@@ -103,7 +138,7 @@
   <div id="chatArea">
     <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
     <div id="chatBox" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-      <div id="chatHead"><span id="chatWith"></span><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></div>
+      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></div>
       <div id="msgs"></div>
       <div id="emos"></div>
       <div id="inputRow">
@@ -131,7 +166,7 @@ function dangNhap() {
     if (!res.ok) { document.getElementById('loginErr').textContent = res.error; return; }
     me = res.nick;
     document.getElementById('myNick').textContent = me;
-    document.getElementById('myAva').innerHTML = avaHtml(res.avatar);
+    veAvatarCuaToi(res.avatar);
     document.getElementById('myStatus').value = res.status || '';
     document.getElementById('login').classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
@@ -156,6 +191,13 @@ socket.on('buddy-list', (list) => {
 function avaHtml(a) {
   return (a && a.startsWith('data:image')) ? `<img src="${a}">` : esc(a || '😀');
 }
+function veAvatarCuaToi(a) {
+  const el = document.getElementById('myAva');
+  if (a && a.startsWith('data:image')) el.innerHTML = `<img src="${a}">`;
+  else if (a && a !== '😀') el.innerHTML = `<span style="font-size:30px">${esc(a)}</span>`;
+  else el.innerHTML = '📷<small>Đổi avt</small>';
+}
+function quayLai() { document.getElementById('app').classList.remove('chat-open'); }
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
 function moChat(nick) {
@@ -165,6 +207,7 @@ function moChat(nick) {
   const box = document.getElementById('chatBox');
   box.classList.remove('hidden');
   document.getElementById('chatWith').textContent = '💬 ' + nick;
+  document.getElementById('app').classList.add('chat-open');
   document.getElementById('msgs').innerHTML = (lichSu[nick] || []).join('');
   cuonXuong();
   socket.emit('set-status', {}); // kich hoat ve lai danh sach (bo badge)
@@ -211,7 +254,7 @@ function moAva() { document.getElementById('avaPicker').classList.remove('hidden
 function dongAva() { document.getElementById('avaPicker').classList.add('hidden'); }
 function chonAva(a) {
   socket.emit('set-status', { avatar: a });
-  document.getElementById('myAva').innerHTML = avaHtml(a);
+  veAvatarCuaToi(a);
   dongAva();
 }
 document.getElementById('avaFile').addEventListener('change', (e) => {
@@ -253,6 +296,7 @@ function vaoPhong(name) {
   document.getElementById('empty').classList.add('hidden');
   document.getElementById('chatBox').classList.remove('hidden');
   document.getElementById('chatWith').textContent = '🏠 Phòng: ' + name;
+  document.getElementById('app').classList.add('chat-open');
   document.getElementById('msgs').innerHTML = (lichSu['room:' + name] || []).join('');
   cuonXuong();
   document.getElementById('msgInput').focus();
