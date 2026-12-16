@@ -174,6 +174,7 @@
         <button class="meBtn" onclick="dangXuat()">🔄 Đăng xuất / Đổi nick</button>
         <button class="meBtn" onclick="batThongBao()">🔔 Bật thông báo</button>
         <button class="meBtn" onclick="huongDanThongBao()">📖 Hướng dẫn bật thông báo</button>
+        <button class="meBtn" id="muteAllBtn" onclick="tatBatThongBaoToanBo()">🔕 Tắt thông báo toàn bộ</button>
       </div>
       <div id="adminBar" class="hidden" style="margin-top:8px;display:flex;gap:6px">
         <button onclick="saoLuuDuLieu()" style="flex:1;background:#fff;color:#7b0099;border:0;border-radius:6px;padding:7px 4px;font-weight:bold;cursor:pointer;font-size:12px">💾 Sao lưu dữ liệu</button>
@@ -191,7 +192,7 @@
   <div id="chatArea">
     <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
     <div id="chatBox" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="mgrBtn" class="hidden" style="background:#f5a623;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chiDinhQuanLy()">👑 Quản lý</button><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
+      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="muteBtn" style="background:#666;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="tatBatThongBaoCuocChat()">🔕</button><button id="mgrBtn" class="hidden" style="background:#f5a623;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chiDinhQuanLy()">👑 Quản lý</button><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
       <div id="memberBar" class="hidden"></div>
       <div id="msgs"></div>
       <div id="emos"></div>
@@ -207,7 +208,7 @@
 
 <script>
 const socket = io({ transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 3000 });
-let me = null, dangChat = null, dangPhong = null, isAdmin = false, banBe = {}, hoSoCuaToi = {}, phongInfo = {};
+let me = null, dangChat = null, dangPhong = null, isAdmin = false, banBe = {}, hoSoCuaToi = {}, phongInfo = {}, mutes = { all: false, users: [], rooms: [] };
 const lichSu = {};   // nick -> [html]
 const chuaDoc = {};  // nick -> so tin chua doc
 setInterval(() => { fetch('/manifest.json').catch(() => {}); }, 4 * 60 * 1000);
@@ -223,7 +224,7 @@ function dangNhap() {
   localStorage.setItem('yahoo-pass', password);
   socket.emit('login', { nick, password }, (res) => {
     if (!res.ok) { localStorage.removeItem('yahoo-pass'); document.getElementById('loginErr').textContent = res.error; return; }
-    me = res.nick; isAdmin = !!res.isAdmin; hoSoCuaToi = res.profile || {}; xinQuyenThongBao(); dangKyPush(res.vapidKey);
+    me = res.nick; isAdmin = !!res.isAdmin; hoSoCuaToi = res.profile || {}; xinQuyenThongBao(); dangKyPush(res.vapidKey); mutes = res.mutes || mutes; veNutMute();
     document.getElementById('adminBar').classList.toggle('hidden', !isAdmin);
     document.getElementById('myNick').textContent = me;
     veAvatarCuaToi(res.avatar);
@@ -296,6 +297,7 @@ function moChat(nick) {
   document.getElementById('mgrBtn').classList.add('hidden');
   document.getElementById('memberBar').classList.add('hidden');
   document.getElementById('app').classList.add('chat-open');
+  veNutMute();
   document.getElementById('msgs').innerHTML = (lichSu[nick] || []).join('');
   cuonXuong();
   socket.emit('set-status', {}); // kich hoat ve lai danh sach (bo badge)
@@ -372,7 +374,7 @@ function xuLyFileAva(e) {
 const PHONG_MAC_DINH = ['Phòng chung', 'Tám chuyện', 'Bảo hiểm ô tô'];
 socket.on('room-list', (list) => {
   list.forEach(r => phongInfo[r.name] = r);
-  capNhatNutPhong();
+  capNhatNutPhong(); veNutMute();
   document.getElementById('roomList').innerHTML = list.map(r => {
     const ava = anhOk(r.avatar)
       ? `<img class="avaMini" src="${r.avatar}">`
@@ -449,7 +451,7 @@ function vaoPhong(name) {
   document.getElementById('empty').classList.add('hidden');
   document.getElementById('chatBox').classList.remove('hidden');
   document.getElementById('chatWith').textContent = '🏠 Phòng: ' + name;
-  capNhatNutPhong();
+  capNhatNutPhong(); veNutMute();
   document.getElementById('app').classList.add('chat-open');
   document.getElementById('msgs').innerHTML = (lichSu['room:' + name] || []).join('');
   cuonXuong();
@@ -560,11 +562,49 @@ document.addEventListener('change', (e) => {
 
 
 // ---------- Dang xuat / doi nick ----------
-function dangXuat() {
-  if (!confirm('Đăng xuất khỏi nick "' + me + '"?\nSau đó bạn đăng nhập bằng nick khác, hoặc tạo nick mới bằng cách nhập tên mới + mật khẩu.')) return;
+async function dangXuat() {
+  if (!confirm('Đăng xuất khỏi nick "' + me + '"?\nSau đó bạn đăng nhập bằng nick khác, hoặc tạo nick mới bằng cách nhập tên mới + mật khẩu.\nThông báo của nick này cũng sẽ ngừng gửi tới máy này.')) return;
+  socket.emit('logout');
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe();
+  } catch (e) {}
   localStorage.removeItem('yahoo-nick');
   localStorage.removeItem('yahoo-pass');
-  location.reload();
+  setTimeout(() => location.reload(), 300);
+}
+
+// ---------- Tat thong bao ----------
+function luuMutes() { socket.emit('set-mutes', mutes); veNutMute(); }
+function veNutMute() {
+  const btnAll = document.getElementById('muteAllBtn');
+  if (btnAll) btnAll.textContent = mutes.all ? '🔔 Bật lại thông báo toàn bộ' : '🔕 Tắt thông báo toàn bộ';
+  const btn = document.getElementById('muteBtn');
+  if (!btn) return;
+  let dangTat = false;
+  if (dangPhong) dangTat = mutes.rooms.includes(dangPhong);
+  else if (dangChat) dangTat = mutes.users.includes(dangChat);
+  btn.textContent = dangTat ? '🔔 Bật TB' : '🔕 Tắt TB';
+  btn.title = dangTat ? 'Bật lại thông báo cuộc chat này' : 'Tắt thông báo cuộc chat này';
+}
+function tatBatThongBaoToanBo() {
+  mutes.all = !mutes.all;
+  luuMutes();
+  alert(mutes.all ? 'Đã tắt toàn bộ thông báo. Bạn vẫn thấy tin nhắn khi mở app.' : 'Đã bật lại thông báo.');
+}
+function tatBatThongBaoCuocChat() {
+  if (dangPhong) {
+    const i = mutes.rooms.indexOf(dangPhong);
+    if (i >= 0) mutes.rooms.splice(i, 1); else mutes.rooms.push(dangPhong);
+    luuMutes();
+    alert(i >= 0 ? 'Đã bật lại thông báo phòng "' + dangPhong + '".' : 'Đã tắt thông báo phòng "' + dangPhong + '".');
+  } else if (dangChat) {
+    const i = mutes.users.indexOf(dangChat);
+    if (i >= 0) mutes.users.splice(i, 1); else mutes.users.push(dangChat);
+    luuMutes();
+    alert(i >= 0 ? 'Đã bật lại thông báo từ ' + dangChat + '.' : 'Đã tắt thông báo từ ' + dangChat + '.');
+  }
 }
 
 // ---------- Ho so nguoi dung ----------

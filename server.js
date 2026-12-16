@@ -20,7 +20,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------- Luu tai khoan vao file data.json ----------
 const DATA_FILE = path.join(__dirname, 'data.json');
-let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {}, vapid: null, pushSubs: {}, roomFollowers: {} }; // nick -> { passHash, status, avatar }
+let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {}, vapid: null, pushSubs: {}, roomFollowers: {}, mutes: {} }; // nick -> { passHash, status, avatar }
 try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {}
 if (!db.banned) db.banned = [];
 if (!db.history) db.history = {};
@@ -29,6 +29,7 @@ if (!db.roomAvatars || typeof db.roomAvatars !== 'object') db.roomAvatars = {};
 if (!db.roomManagers || typeof db.roomManagers !== 'object') db.roomManagers = {};
 if (!db.pushSubs || typeof db.pushSubs !== 'object') db.pushSubs = {};
 if (!db.roomFollowers || typeof db.roomFollowers !== 'object') db.roomFollowers = {};
+if (!db.mutes || typeof db.mutes !== 'object') db.mutes = {};
 let saveTimer = null;
 function saveDb() {
   // Gom nhieu lan ghi lai thanh mot (lich su co anh nen file kha lon)
@@ -76,7 +77,13 @@ function avatarHopLe(a) {
 const webpush = require('web-push');
 if (!db.vapid) { db.vapid = webpush.generateVAPIDKeys(); saveDb(); }
 webpush.setVapidDetails('mailto:admin@vietbaohiem.life', db.vapid.publicKey, db.vapid.privateKey);
-function guiPush(nick, title, body) {
+function guiPush(nick, title, body, tuNguoi, tuPhong) {
+  const mute = db.mutes[nick];
+  if (mute) {
+    if (mute.all) return;
+    if (tuNguoi && (mute.users || []).includes(tuNguoi)) return;
+    if (tuPhong && (mute.rooms || []).includes(tuPhong)) return;
+  }
   const subs = db.pushSubs[nick] || [];
   subs.forEach(sub => {
     // TTL 1 ngay + urgency high: may tat/offline lau van nhan duoc khi mo lai
@@ -151,7 +158,7 @@ io.on('connection', (socket) => {
     myNick = nick;
     online.set(socket.id, nick);
     socket.join('user:' + nick);
-    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick), profile: db.users[nick].profile || {}, vapidKey: db.vapid.publicKey });
+    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick), profile: db.users[nick].profile || {}, vapidKey: db.vapid.publicKey, mutes: db.mutes[nick] || { all: false, users: [], rooms: [] } });
     phatDanhSach();
     socket.emit('room-list', danhSachPhong());
     const lichSuCuaToi = {};
@@ -170,7 +177,7 @@ io.on('connection', (socket) => {
     const msg = { from: myNick, to, avatar: db.users[myNick].avatar, status: db.users[myNick].status, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu(khoaCap(myNick, to), msg);
     io.to('user:' + to).emit('chat', msg);
-    if (to !== myNick) guiPush(to, 'Yahoo Chat: ' + myNick, msg.text || 'Đã gửi một ảnh');
+    if (to !== myNick) guiPush(to, 'Yahoo Chat: ' + myNick, msg.text || 'Đã gửi một ảnh', myNick, null);
     socket.emit('chat', msg); // hien lai cho chinh minh
   });
 
@@ -221,6 +228,22 @@ io.on('connection', (socket) => {
     // Chi gui thong bao thu khi nguoi dung bam nut Bat thong bao,
     // khong gui moi lan dang nhap (se thanh spam)
     if (guiThu) guiPush(myNick, 'Yahoo Chat', 'Thông báo đã bật thành công! Có tin nhắn mới bạn sẽ nhận được như thế này.');
+  });
+
+  socket.on('logout', () => {
+    if (!myNick) return;
+    delete db.pushSubs[myNick];
+    saveDb();
+  });
+
+  socket.on('set-mutes', (mutes) => {
+    if (!myNick || !mutes || typeof mutes !== 'object') return;
+    db.mutes[myNick] = {
+      all: !!mutes.all,
+      users: Array.isArray(mutes.users) ? mutes.users.filter(x => typeof x === 'string').slice(0, 200) : [],
+      rooms: Array.isArray(mutes.rooms) ? mutes.rooms.filter(x => typeof x === 'string').slice(0, 200) : []
+    };
+    saveDb();
   });
 
   socket.on('get-rooms', () => socket.emit('room-list', danhSachPhong()));
@@ -296,7 +319,7 @@ io.on('connection', (socket) => {
     luuLichSu('room:' + room, msg);
     io.to('room:' + room).emit('room-chat', msg);
     (db.roomFollowers[room] || []).forEach(nick => {
-      if (nick !== myNick) guiPush(nick, 'Yahoo Chat: ' + myNick + ' trong phòng ' + room, msg.text || 'Đã gửi một ảnh');
+      if (nick !== myNick) guiPush(nick, 'Yahoo Chat: ' + myNick + ' trong phòng ' + room, msg.text || 'Đã gửi một ảnh', myNick, room);
     });
   });
 
