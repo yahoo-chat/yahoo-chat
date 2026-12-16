@@ -1,0 +1,89 @@
+// May chu chat kieu Yahoo Messenger
+// Chay: npm install  roi  npm start
+const express = require('express');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { Server } = require('socket.io');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+const PORT = process.env.PORT || 3000;
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ---------- Luu tai khoan vao file data.json ----------
+const DATA_FILE = path.join(__dirname, 'data.json');
+let db = { users: {} }; // nick -> { passHash, status, avatar }
+try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {}
+function saveDb() { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); }
+function hash(pw) { return crypto.createHash('sha256').update('yahoo-' + pw).digest('hex'); }
+
+// ---------- Trang thai online ----------
+const online = new Map(); // socketId -> nick
+function danhSachBanBe() {
+  const dangOnline = new Set(online.values());
+  return Object.keys(db.users).map(nick => ({
+    nick,
+    online: dangOnline.has(nick),
+    status: db.users[nick].status || '',
+    avatar: db.users[nick].avatar || '😀'
+  })).sort((a, b) => (b.online - a.online) || a.nick.localeCompare(b.nick));
+}
+function phatDanhSach() { io.emit('buddy-list', danhSachBanBe()); }
+
+io.on('connection', (socket) => {
+  let myNick = null;
+
+  socket.on('login', ({ nick, password }, cb) => {
+    nick = (nick || '').trim().slice(0, 30);
+    if (!nick || !password) return cb({ ok: false, error: 'Nhập đủ nick và mật khẩu' });
+    if (db.users[nick]) {
+      if (db.users[nick].passHash !== hash(password))
+        return cb({ ok: false, error: 'Sai mật khẩu cho nick này' });
+    } else {
+      db.users[nick] = { passHash: hash(password), status: '', avatar: '😀' };
+      saveDb();
+    }
+    myNick = nick;
+    online.set(socket.id, nick);
+    socket.join('user:' + nick);
+    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar });
+    phatDanhSach();
+    socket.broadcast.emit('system', `${nick} vừa đăng nhập`);
+  });
+
+  socket.on('chat', ({ to, text }) => {
+    if (!myNick || !to || !text) return;
+    const msg = { from: myNick, to, text: String(text).slice(0, 1000), time: Date.now() };
+    io.to('user:' + to).emit('chat', msg);
+    socket.emit('chat', msg); // hien lai cho chinh minh
+  });
+
+  socket.on('buzz', ({ to }) => {
+    if (!myNick || !to) return;
+    io.to('user:' + to).emit('buzz', { from: myNick });
+  });
+
+  socket.on('set-status', ({ status, avatar }) => {
+    if (!myNick) return;
+    if (typeof status === 'string') db.users[myNick].status = status.slice(0, 80);
+    if (typeof avatar === 'string') db.users[myNick].avatar = avatar.slice(0, 4);
+    saveDb();
+    phatDanhSach();
+  });
+
+  socket.on('disconnect', () => {
+    if (myNick) {
+      online.delete(socket.id);
+      phatDanhSach();
+      socket.broadcast.emit('system', `${myNick} đã đăng xuất`);
+    }
+  });
+});
+
+server.listen(PORT, () => {
+  console.log('May chu chat dang chay tai http://localhost:' + PORT);
+});

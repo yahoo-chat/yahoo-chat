@@ -1,0 +1,46 @@
+MÁY CHỦ CHAT KIỂU YAHOO - MỜI BẠN BÈ CHAT CHUNG
+================================================
+
+Bạn bè chỉ cần mở link, tự đặt nick + mật khẩu là chat được với nhau.
+Có: danh sách bạn bè online, chat riêng, BUZZ rung màn hình, emoticon, status.
+
+------------------------------------------------
+CÁCH 1 (khuyên dùng): ĐƯA LÊN MẠNG MIỄN PHÍ BẰNG RENDER
+Được link công khai dạng https://yahoo-chat-xxxx.onrender.com
+gửi cho bạn bè ở đâu cũng vào được, máy bạn tắt vẫn chạy.
+------------------------------------------------
+Bước 1: Tạo tài khoản GitHub tại https://github.com (miễn phí)
+Bước 2: Tạo repository mới (nút New), đặt tên yahoo-chat,
+        rồi tải toàn bộ file trong thư mục này lên
+        (Add file -> Upload files -> kéo thả các file:
+         server.js, package.json, render.yaml và thư mục public)
+Bước 3: Vào https://render.com, đăng ký bằng tài khoản GitHub
+Bước 4: Bấm New -> Blueprint, chọn repository yahoo-chat
+        -> Render tự đọc file render.yaml và dựng máy chủ
+Bước 5: Chờ vài phút, Render cho bạn 1 link dạng
+        https://yahoo-chat-xxxx.onrender.com
+        Gửi link đó cho bạn bè, ai vào cũng tự tạo nick chat được.
+
+Lưu ý gói miễn phí của Render: máy chủ "ngủ" khi lâu không ai vào,
+người đầu tiên mở link sẽ chờ khoảng 1 phút để nó thức dậy.
+Tài khoản đã đăng ký có thể mất khi Render khởi động lại máy chủ
+(bạn bè đăng ký lại nick là xong).
+
+------------------------------------------------
+CÁCH 2: CHẠY TRÊN MÁY TÍNH CỦA BẠN + MỞ LINK RA NGOÀI
+Máy bạn phải bật thì bạn bè mới vào được.
+------------------------------------------------
+Bước 1: Cài Node.js tại https://nodejs.org (bản LTS)
+Bước 2: Mở thư mục này, bấm chuột phải -> Open in Terminal,
+        gõ:  npm install
+        rồi: npm start
+        -> mở http://localhost:3000 để dùng thử
+Bước 3: Để bạn bè ngoài mạng vào được, cài Cloudflare Tunnel:
+        tải cloudflared tại https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+        rồi chạy lệnh:  cloudflared tunnel --url http://localhost:3000
+        -> nó cho 1 link dạng https://xxxx.trycloudflare.com
+        gửi link đó cho bạn bè.
+
+------------------------------------------------
+MUỐN NÂNG CẤP THÊM (phòng chat chung, gửi ảnh, avatar tự chọn...)
+cứ nhắn lại, sẽ bổ sung vào bản này.

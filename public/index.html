@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yahoo! Messenger</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+  * { box-sizing: border-box; font-family: Tahoma, Verdana, sans-serif; }
+  body { margin:0; background: linear-gradient(180deg,#7b0099,#3d0052); min-height:100vh; }
+  .hidden { display:none !important; }
+  /* Dang nhap */
+  #login { max-width:340px; margin:8vh auto; background:#fff; border-radius:12px; padding:28px; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+  #login h1 { color:#7b0099; margin:0 0 4px; font-size:30px; }
+  #login p { color:#666; font-size:13px; margin:0 0 18px; }
+  #login input { width:100%; padding:11px; margin:6px 0; border:1px solid #ccc; border-radius:8px; font-size:15px; }
+  #login button { width:100%; padding:12px; margin-top:10px; background:#7b0099; color:#fff; border:0; border-radius:8px; font-size:16px; font-weight:bold; cursor:pointer; }
+  #login .err { color:#c00; font-size:13px; min-height:18px; }
+  /* Bo cuc chinh */
+  #app { display:flex; height:100vh; max-width:1100px; margin:0 auto; background:#f3e8fa; }
+  #buddies { width:300px; background:#fff; border-right:2px solid #7b0099; display:flex; flex-direction:column; }
+  #me { background:#7b0099; color:#fff; padding:12px; }
+  #me .nick { font-weight:bold; font-size:17px; }
+  #me input { width:100%; margin-top:6px; padding:6px; border:0; border-radius:6px; font-size:13px; }
+  #buddyList { flex:1; overflow-y:auto; padding:8px; }
+  .buddy { display:flex; gap:10px; align-items:center; padding:9px; border-radius:8px; cursor:pointer; }
+  .buddy:hover, .buddy.active { background:#f0ddf7; }
+  .buddy .ava { font-size:26px; }
+  .buddy .name { font-weight:bold; font-size:14px; }
+  .buddy .st { font-size:12px; color:#888; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:180px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:#bbb; flex:none; }
+  .dot.on { background:#2ecc40; }
+  .badge { background:#e33; color:#fff; border-radius:10px; font-size:11px; padding:1px 7px; margin-left:auto; }
+  /* Cua so chat */
+  #chatArea { flex:1; display:flex; flex-direction:column; }
+  #chatHead { background:#7b0099; color:#fff; padding:12px 16px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; }
+  #buzzBtn { background:#ffcc00; border:0; border-radius:6px; padding:6px 14px; font-weight:bold; cursor:pointer; }
+  #msgs { flex:1; overflow-y:auto; padding:14px; background:#fff; }
+  .msg { margin:6px 0; font-size:14px; line-height:1.45; }
+  .msg .who { font-weight:bold; }
+  .msg.me .who { color:#7b0099; }
+  .msg.them .who { color:#c00; }
+  .msg.sys { color:#888; font-style:italic; font-size:12px; text-align:center; }
+  .msg.buzzline { color:#c00; font-weight:bold; text-align:center; }
+  #inputRow { display:flex; gap:8px; padding:10px; background:#f3e8fa; }
+  #inputRow input { flex:1; padding:11px; border:1px solid #c9a6dd; border-radius:8px; font-size:15px; }
+  #inputRow button { background:#7b0099; color:#fff; border:0; border-radius:8px; padding:0 18px; font-weight:bold; cursor:pointer; }
+  #emos { padding:0 10px 8px; background:#f3e8fa; }
+  #emos span { cursor:pointer; font-size:18px; margin-right:6px; }
+  #empty { flex:1; display:flex; align-items:center; justify-content:center; color:#7b0099; font-size:16px; padding:20px; text-align:center; }
+  @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-8px,4px)} 40%{transform:translate(8px,-4px)} 60%{transform:translate(-8px,-4px)} 80%{transform:translate(8px,4px)} }
+  .shaking { animation: shake .45s ease-in-out 2; }
+  @media (max-width:700px){ #buddies{width:150px} .buddy .st{display:none} }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>Yahoo! Messenger</h1>
+  <p>Đăng nhập bằng nick của bạn.<br>Nick mới sẽ tự tạo tài khoản.</p>
+  <input id="nick" placeholder="Nick name (vd: viet_1985)" autocomplete="username">
+  <input id="pass" type="password" placeholder="Mật khẩu" autocomplete="current-password">
+  <div class="err" id="loginErr"></div>
+  <button onclick="dangNhap()">Đăng nhập</button>
+</div>
+
+<div id="app" class="hidden">
+  <div id="buddies">
+    <div id="me">
+      <div class="nick"><span id="myAva">😀</span> <span id="myNick"></span></div>
+      <input id="myStatus" placeholder="Status của bạn... (Enter để lưu)">
+    </div>
+    <div id="buddyList"></div>
+  </div>
+  <div id="chatArea">
+    <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
+    <div id="chatBox" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div id="chatHead"><span id="chatWith"></span><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></div>
+      <div id="msgs"></div>
+      <div id="emos"></div>
+      <div id="inputRow">
+        <input id="msgInput" placeholder="Nhập tin nhắn rồi Enter...">
+        <button onclick="guiTin()">Gửi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const socket = io();
+let me = null, dangChat = null;
+const lichSu = {};   // nick -> [html]
+const chuaDoc = {};  // nick -> so tin chua doc
+const EMOS = ['😀','😂','😍','😎','😭','😡','👍','❤️','🙏','🎉','🍻','🚗'];
+
+document.getElementById('emos').innerHTML =
+  EMOS.map(e => `<span onclick="chenEmo('${e}')">${e}</span>`).join('');
+
+function dangNhap() {
+  const nick = document.getElementById('nick').value.trim();
+  const password = document.getElementById('pass').value;
+  socket.emit('login', { nick, password }, (res) => {
+    if (!res.ok) { document.getElementById('loginErr').textContent = res.error; return; }
+    me = res.nick;
+    document.getElementById('myNick').textContent = me;
+    document.getElementById('myAva').textContent = res.avatar;
+    document.getElementById('myStatus').value = res.status || '';
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+  });
+}
+document.getElementById('pass').addEventListener('keydown', e => { if (e.key === 'Enter') dangNhap(); });
+document.getElementById('myStatus').addEventListener('keydown', e => {
+  if (e.key === 'Enter') socket.emit('set-status', { status: e.target.value });
+});
+
+socket.on('buddy-list', (list) => {
+  const el = document.getElementById('buddyList');
+  el.innerHTML = list.filter(b => b.nick !== me).map(b => `
+    <div class="buddy ${b.nick === dangChat ? 'active' : ''}" onclick="moChat('${b.nick.replace(/'/g, "\\'")}')">
+      <span class="dot ${b.online ? 'on' : ''}"></span>
+      <span class="ava">${b.avatar}</span>
+      <span><div class="name">${esc(b.nick)}</div><div class="st">${esc(b.status || (b.online ? 'Đang online' : 'Offline'))}</div></span>
+      ${chuaDoc[b.nick] ? `<span class="badge">${chuaDoc[b.nick]}</span>` : ''}
+    </div>`).join('') || '<p style="color:#888;font-size:13px;padding:8px">Chưa có ai khác. Gửi link cho bạn bè vào đăng ký nick nhé!</p>';
+});
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function moChat(nick) {
+  dangChat = nick; chuaDoc[nick] = 0;
+  document.getElementById('empty').classList.add('hidden');
+  const box = document.getElementById('chatBox');
+  box.classList.remove('hidden');
+  document.getElementById('chatWith').textContent = '💬 ' + nick;
+  document.getElementById('msgs').innerHTML = (lichSu[nick] || []).join('');
+  cuonXuong();
+  socket.emit('set-status', {}); // kich hoat ve lai danh sach (bo badge)
+  document.getElementById('msgInput').focus();
+}
+
+function themTin(nick, html) {
+  (lichSu[nick] = lichSu[nick] || []).push(html);
+  if (dangChat === nick) {
+    document.getElementById('msgs').insertAdjacentHTML('beforeend', html);
+    cuonXuong();
+  } else {
+    chuaDoc[nick] = (chuaDoc[nick] || 0) + 1;
+    socket.emit('set-status', {});
+  }
+}
+function cuonXuong() { const m = document.getElementById('msgs'); m.scrollTop = m.scrollHeight; }
+
+socket.on('chat', (msg) => {
+  const doiPhuong = msg.from === me ? msg.to : msg.from;
+  const cls = msg.from === me ? 'me' : 'them';
+  themTin(doiPhuong, `<div class="msg ${cls}"><span class="who">${esc(msg.from)}:</span> ${esc(msg.text)}</div>`);
+  if (msg.from !== me) beep(880);
+});
+
+socket.on('buzz', ({ from }) => {
+  themTin(from, `<div class="msg buzzline">🔔 ${esc(from)} vừa BUZZ bạn!!</div>`);
+  const app = document.getElementById('app');
+  app.classList.remove('shaking'); void app.offsetWidth; app.classList.add('shaking');
+  beep(220); setTimeout(() => beep(220), 200);
+});
+
+socket.on('system', (text) => {
+  if (dangChat) themTin(dangChat, `<div class="msg sys">${esc(text)}</div>`);
+});
+
+function guiTin() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text || !dangChat) return;
+  socket.emit('chat', { to: dangChat, text });
+  input.value = '';
+}
+document.getElementById('msgInput').addEventListener('keydown', e => { if (e.key === 'Enter') guiTin(); });
+function guiBuzz() { if (dangChat) socket.emit('buzz', { to: dangChat }); }
+function chenEmo(e) { const i = document.getElementById('msgInput'); i.value += e; i.focus(); }
+
+function beep(freq) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.15, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    o.start(); o.stop(ctx.currentTime + 0.25);
+  } catch (e) {}
+}
+</script>
+</body>
+</html>
