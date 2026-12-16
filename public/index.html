@@ -9,6 +9,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Yahoo Chat">
 <link rel="manifest" href="/manifest.json">
+<meta name="description" content="Yahoo Chat - phòng chat chia sẻ kiến thức, kinh doanh, tìm ship. Vào chat ngay, không cần cài đặt.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yahoo Chat">
+<meta property="og:title" content="Yahoo Chat - Vào chat ngay 💬">
+<meta property="og:description" content="Phòng chat chia sẻ kiến thức, kinh doanh, người tìm ship - ship tìm người. Bấm vào, đặt nick là chat, BUZZ như Yahoo ngày xưa!">
+<meta property="og:image" content="https://yahoo-chat-empf.onrender.com/icon-512.png">
+<meta property="og:url" content="https://yahoo-chat-empf.onrender.com/">
+<meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <script src="/socket.io/socket.io.js"></script>
@@ -134,6 +142,11 @@
   #viewProfile .row { margin:8px 0; font-size:15px; }
   #viewProfile .row b { color:#7b0099; }
   .meBtn { flex:1; background:#fff; color:#7b0099; border:0; border-radius:6px; padding:7px 4px; font-weight:bold; cursor:pointer; font-size:12px; }
+
+  #inAppBar { position:fixed; top:0; left:0; right:0; z-index:80; background:#fff3cd; color:#664d03;
+              padding:10px 14px; font-size:14px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.2); }
+  #inAppBar button { background:#7b0099; color:#fff; border:0; border-radius:6px; padding:7px 14px;
+                     font-weight:bold; cursor:pointer; margin-left:8px; }
 </style>
 </head>
 <body>
@@ -608,9 +621,32 @@ function chiDinhQuanLy() {
 let suKienCaiApp = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); suKienCaiApp = e; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+const laTrinhDuyetTrongApp = /FBAN|FBAV|FB_IAB|Messenger|Zalo|Instagram|Line\//i.test(navigator.userAgent);
 function luuAppRaManHinh() {
   if (suKienCaiApp) { suKienCaiApp.prompt(); return; }
-  alert('Để lưu app ra màn hình điện thoại:\n\n• Android (Chrome): bấm dấu ⋮ góc trên bên phải → Thêm vào màn hình chính → Thêm\n• iPhone (Safari): bấm nút Chia sẻ → Thêm vào MH chính → Thêm\n\nSau đó bấm icon Yahoo Chat ngoài màn hình là vào chat ngay.');
+  if (laTrinhDuyetTrongApp) {
+    alert('Bạn đang mở app trong trình duyệt của Zalo/Messenger nên chưa lưu ra màn hình được.\n\nHãy bấm nút "Sao chép link" ở thanh vàng phía trên, mở Chrome (Android) hoặc Safari (iPhone), dán link vào rồi bấm lại nút Lưu app.');
+    return;
+  }
+  const laIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (laIOS) alert('Trên iPhone:\n1. Bấm nút Chia sẻ (hình vuông mũi tên lên) ở dưới\n2. Kéo xuống chọn "Thêm vào MH chính"\n3. Bấm Thêm\n\nIcon Yahoo Chat sẽ nằm ngoài màn hình, bấm vào là chat ngay.');
+  else alert('Trên Android:\n1. Bấm dấu ⋮ góc trên bên phải của Chrome\n2. Chọn "Thêm vào màn hình chính" (hoặc "Cài đặt ứng dụng")\n3. Bấm Thêm/Cài đặt\n\nIcon Yahoo Chat sẽ nằm ngoài màn hình, bấm vào là chat ngay.');
+}
+// Neu dang mo trong Zalo/Messenger: hien thanh huong dan mo bang trinh duyet that
+window.addEventListener('load', () => {
+  if (!laTrinhDuyetTrongApp) return;
+  const bar = document.createElement('div');
+  bar.id = 'inAppBar';
+  bar.innerHTML = '⚠️ Bạn đang mở trong Facebook/Messenger. Bấm dấu <b>⋯</b> ở góc trên rồi chọn <b>"Mở bằng trình duyệt"</b> để dùng ổn định và lưu app ra màn hình. Hoặc:' +
+    '<button onclick="saoChepLink()">📋 Sao chép link</button>';
+  document.body.appendChild(bar);
+});
+function saoChepLink() {
+  const link = location.origin + '/';
+  if (navigator.clipboard) navigator.clipboard.writeText(link).then(() => {
+    alert('Đã sao chép link:\n' + link + '\n\nGiờ mở Chrome (Android) hoặc Safari (iPhone), dán link vào thanh địa chỉ để vào app.');
+  });
+  else prompt('Sao chép link này rồi dán vào Chrome/Safari:', link);
 }
 function xinQuyenThongBao() {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
