@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yahoo! Messenger</title>
+<title>Yahoo Chat</title>
+<meta name="theme-color" content="#7b0099">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yahoo Chat">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <script src="/socket.io/socket.io.js"></script>
 <style>
   * { box-sizing: border-box; font-family: Tahoma, Verdana, sans-serif; }
@@ -58,6 +65,16 @@
   .room { display:flex; gap:8px; align-items:center; padding:8px 9px; border-radius:8px; cursor:pointer; font-size:14px; }
   .room:hover, .room.active { background:#f0ddf7; }
   .room .cnt { margin-left:auto; color:#888; font-size:12px; }
+
+  .ava img, #myAva img { width:34px; height:34px; border-radius:50%; object-fit:cover; vertical-align:middle; }
+  #myAva { cursor:pointer; }
+  #avaPicker { position:fixed; inset:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; z-index:50; }
+  #avaPicker .box { background:#fff; border-radius:14px; padding:22px; width:320px; text-align:center; }
+  #avaPicker h3 { margin:0 0 14px; color:#7b0099; }
+  #avaPicker .grid span { font-size:34px; cursor:pointer; margin:4px; display:inline-block; }
+  #avaPicker .grid span:hover { transform:scale(1.2); }
+  #avaPicker button { margin-top:14px; background:#7b0099; color:#fff; border:0; border-radius:8px; padding:10px 16px; font-weight:bold; cursor:pointer; }
+  #avaPicker .close { background:#eee; color:#333; }
 </style>
 </head>
 <body>
@@ -74,7 +91,7 @@
 <div id="app" class="hidden">
   <div id="buddies">
     <div id="me">
-      <div class="nick"><span id="myAva">😀</span> <span id="myNick"></span></div>
+      <div class="nick"><span id="myAva" title="Bấm để đổi avatar" onclick="moAva()">😀</span> <span id="myNick"></span></div>
       <input id="myStatus" placeholder="Status của bạn... (Enter để lưu)">
     </div>
     <div id="buddyList"></div>
@@ -114,7 +131,7 @@ function dangNhap() {
     if (!res.ok) { document.getElementById('loginErr').textContent = res.error; return; }
     me = res.nick;
     document.getElementById('myNick').textContent = me;
-    document.getElementById('myAva').textContent = res.avatar;
+    document.getElementById('myAva').innerHTML = avaHtml(res.avatar);
     document.getElementById('myStatus').value = res.status || '';
     document.getElementById('login').classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
@@ -130,12 +147,15 @@ socket.on('buddy-list', (list) => {
   el.innerHTML = list.filter(b => b.nick !== me).map(b => `
     <div class="buddy ${b.nick === dangChat ? 'active' : ''}" onclick="moChat('${b.nick.replace(/'/g, "\\'")}')">
       <span class="dot ${b.online ? 'on' : ''}"></span>
-      <span class="ava">${b.avatar}</span>
+      <span class="ava">${avaHtml(b.avatar)}</span>
       <span><div class="name">${esc(b.nick)}</div><div class="st">${esc(b.status || (b.online ? 'Đang online' : 'Offline'))}</div></span>
       ${chuaDoc[b.nick] ? `<span class="badge">${chuaDoc[b.nick]}</span>` : ''}
     </div>`).join('') || '<p style="color:#888;font-size:13px;padding:8px">Chưa có ai khác. Gửi link cho bạn bè vào đăng ký nick nhé!</p>';
 });
 
+function avaHtml(a) {
+  return (a && a.startsWith('data:image')) ? `<img src="${a}">` : esc(a || '😀');
+}
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
 function moChat(nick) {
@@ -181,6 +201,33 @@ socket.on('system', (text) => {
   if (dangChat) themTin(dangChat, `<div class="msg sys">${esc(text)}</div>`);
 });
 
+
+
+// ---------- Doi avatar ----------
+const AVA_EMOS = ['😀','😎','😍','🤠','🥳','😺','🐶','🦁','🚗','⚽','🎸','🌸'];
+document.getElementById('avaGrid').innerHTML =
+  AVA_EMOS.map(e => `<span onclick="chonAva('${e}')">${e}</span>`).join('');
+function moAva() { document.getElementById('avaPicker').classList.remove('hidden'); }
+function dongAva() { document.getElementById('avaPicker').classList.add('hidden'); }
+function chonAva(a) {
+  socket.emit('set-status', { avatar: a });
+  document.getElementById('myAva').innerHTML = avaHtml(a);
+  dongAva();
+}
+document.getElementById('avaFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const ctx = c.getContext('2d');
+    const side = Math.min(img.width, img.height);
+    ctx.drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 96, 96);
+    chonAva(c.toDataURL('image/jpeg', 0.8));
+  };
+  img.src = URL.createObjectURL(file);
+});
 
 // ---------- Phong chat ----------
 socket.on('room-list', (list) => {
@@ -260,5 +307,17 @@ function beep(freq) {
   } catch (e) {}
 }
 </script>
+
+<div id="avaPicker" class="hidden">
+  <div class="box">
+    <h3>Đổi avatar</h3>
+    <div class="grid" id="avaGrid"></div>
+    <div>
+      <button onclick="document.getElementById('avaFile').click()">📷 Tải ảnh của bạn</button>
+      <button class="close" onclick="dongAva()">Đóng</button>
+    </div>
+    <input type="file" id="avaFile" accept="image/*" class="hidden">
+  </div>
+</div>
 </body>
 </html>

@@ -12,6 +12,10 @@ const server = http.createServer(app);
 const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 
+app.get('/manifest.json', (req, res) => {
+  res.type('application/manifest+json');
+  res.sendFile(path.join(__dirname, 'public', 'manifest.json'));
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------- Luu tai khoan vao file data.json ----------
@@ -80,7 +84,7 @@ io.on('connection', (socket) => {
   socket.on('set-status', ({ status, avatar }) => {
     if (!myNick) return;
     if (typeof status === 'string') db.users[myNick].status = status.slice(0, 80);
-    if (typeof avatar === 'string') db.users[myNick].avatar = avatar.slice(0, 4);
+    if (typeof avatar === 'string' && avatar.length <= 80000) db.users[myNick].avatar = avatar;
     saveDb();
     phatDanhSach();
   });
