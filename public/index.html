@@ -11,36 +11,7 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<script src="/socket.io/socket.io.js">
-// ----- Quan tri: sao luu / khoi phuc (Render mien phi xoa du lieu khi cap nhat) -----
-function saoLuuDuLieu() {
-  socket.emit('admin-backup', (res) => {
-    if (!res || !res.ok) return alert('Không sao lưu được, thử lại sau.');
-    const blob = new Blob([JSON.stringify(res.data)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'yahoo-chat-sao-luu-' + new Date().toISOString().slice(0, 10) + '.json';
-    a.click();
-    URL.revokeObjectURL(a.href);
-    alert('Đã tải file sao lưu về máy. Giữ file này riêng tư, đừng gửi cho người khác.');
-  });
-}
-document.getElementById('restoreFile').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  if (!confirm('Khôi phục sẽ thay toàn bộ tài khoản, danh sách khóa và lịch sử chat hiện tại bằng dữ liệu trong file sao lưu. Tiếp tục?')) return;
-  file.text().then(txt => {
-    let data;
-    try { data = JSON.parse(txt); } catch (err) { return alert('File không đúng định dạng sao lưu.'); }
-    socket.emit('admin-restore', { data }, (res) => {
-      if (!res || !res.ok) return alert((res && res.error) || 'Không khôi phục được.');
-      alert('Khôi phục xong: ' + res.users + ' tài khoản, ' + res.banned + ' nick bị khóa. Trang sẽ tải lại.');
-      location.reload();
-    });
-  });
-});
-</script>
+<script src="/socket.io/socket.io.js"></script>
 <style>
   * { box-sizing: border-box; font-family: Tahoma, Verdana, sans-serif; }
   body { margin:0; background: linear-gradient(180deg,#7b0099,#3d0052); min-height:100vh; }
@@ -460,6 +431,39 @@ socket.on('history', (data) => {
   });
   if (dangChat) document.getElementById('msgs').innerHTML = (lichSu[dangChat] || []).join('');
   if (dangPhong) document.getElementById('msgs').innerHTML = (lichSu['room:' + dangPhong] || []).join('');
+});
+
+
+// ----- Quan tri: sao luu / khoi phuc (Render mien phi xoa du lieu khi cap nhat) -----
+function saoLuuDuLieu() {
+  socket.emit('admin-backup', (res) => {
+    if (!res || !res.ok) return alert('Không sao lưu được, thử lại sau.');
+    const blob = new Blob([JSON.stringify(res.data)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'yahoo-chat-sao-luu-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    alert('Đã tải file sao lưu về máy. Giữ file này riêng tư, đừng gửi cho người khác.');
+  });
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'restoreFile') return;
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!confirm('Khôi phục sẽ thay toàn bộ tài khoản, danh sách khóa và lịch sử chat hiện tại bằng dữ liệu trong file sao lưu. Tiếp tục?')) return;
+  file.text().then(txt => {
+    let data;
+    try { data = JSON.parse(txt); } catch (err) { return alert('File không đúng định dạng sao lưu.'); }
+    socket.emit('admin-restore', { data }, (res) => {
+      if (!res || !res.ok) return alert((res && res.error) || 'Không khôi phục được.');
+      alert('Khôi phục xong: ' + res.users + ' tài khoản, ' + res.banned + ' nick bị khóa. Trang sẽ tải lại.');
+      location.reload();
+    });
+  });
 });
 
 // ---------- Quan tri & gui anh ----------
