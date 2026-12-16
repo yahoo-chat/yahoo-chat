@@ -34,6 +34,15 @@ function danhSachBanBe() {
 }
 function phatDanhSach() { io.emit('buddy-list', danhSachBanBe()); }
 
+
+// ---------- Phong chat ----------
+const rooms = new Map(); // ten phong -> Set(nick)
+['Phòng chung', 'Tám chuyện', 'Bảo hiểm ô tô'].forEach(n => rooms.set(n, new Set()));
+function danhSachPhong() {
+  return [...rooms.entries()].map(([name, members]) => ({ name, count: members.size }));
+}
+function phatDanhSachPhong() { io.emit('room-list', danhSachPhong()); }
+
 io.on('connection', (socket) => {
   let myNick = null;
 
@@ -52,6 +61,7 @@ io.on('connection', (socket) => {
     socket.join('user:' + nick);
     cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar });
     phatDanhSach();
+    socket.emit('room-list', danhSachPhong());
     socket.broadcast.emit('system', `${nick} vừa đăng nhập`);
   });
 
@@ -75,9 +85,55 @@ io.on('connection', (socket) => {
     phatDanhSach();
   });
 
+
+  socket.on('get-rooms', () => socket.emit('room-list', danhSachPhong()));
+
+  socket.on('create-room', ({ name }, cb) => {
+    if (!myNick) return;
+    name = String(name || '').trim().slice(0, 40);
+    if (!name) return cb && cb({ ok: false, error: 'Nhập tên phòng' });
+    if (!rooms.has(name)) rooms.set(name, new Set());
+    phatDanhSachPhong();
+    cb && cb({ ok: true, name });
+  });
+
+  socket.on('join-room', ({ name }) => {
+    if (!myNick || !rooms.has(name)) return;
+    rooms.get(name).add(myNick);
+    socket.join('room:' + name);
+    io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã vào phòng` });
+    phatDanhSachPhong();
+  });
+
+  socket.on('leave-room', ({ name }) => {
+    if (!myNick || !rooms.has(name)) return;
+    rooms.get(name).delete(myNick);
+    socket.leave('room:' + name);
+    io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã rời phòng` });
+    phatDanhSachPhong();
+  });
+
+  socket.on('room-chat', ({ room, text }) => {
+    if (!myNick || !rooms.has(room) || !text) return;
+    io.to('room:' + room).emit('room-chat', {
+      room, from: myNick, text: String(text).slice(0, 1000), time: Date.now()
+    });
+  });
+
+  socket.on('room-buzz', ({ room }) => {
+    if (!myNick || !rooms.has(room)) return;
+    socket.to('room:' + room).emit('room-buzz', { room, from: myNick });
+  });
+
   socket.on('disconnect', () => {
     if (myNick) {
       online.delete(socket.id);
+      rooms.forEach((members, name) => {
+        if (members.delete(myNick)) {
+          io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã rời phòng` });
+        }
+      });
+      phatDanhSachPhong();
       phatDanhSach();
       socket.broadcast.emit('system', `${myNick} đã đăng xuất`);
     }

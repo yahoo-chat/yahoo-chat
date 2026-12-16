@@ -51,6 +51,13 @@
   @keyframes shake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-8px,4px)} 40%{transform:translate(8px,-4px)} 60%{transform:translate(-8px,-4px)} 80%{transform:translate(8px,4px)} }
   .shaking { animation: shake .45s ease-in-out 2; }
   @media (max-width:700px){ #buddies{width:150px} .buddy .st{display:none} }
+
+  #rooms { border-top:2px solid #7b0099; padding:8px; max-height:38%; overflow-y:auto; }
+  #rooms h3 { margin:4px 4px 8px; color:#7b0099; font-size:14px; display:flex; justify-content:space-between; align-items:center; }
+  #rooms h3 button { background:#7b0099; color:#fff; border:0; border-radius:6px; padding:4px 10px; cursor:pointer; font-size:12px; }
+  .room { display:flex; gap:8px; align-items:center; padding:8px 9px; border-radius:8px; cursor:pointer; font-size:14px; }
+  .room:hover, .room.active { background:#f0ddf7; }
+  .room .cnt { margin-left:auto; color:#888; font-size:12px; }
 </style>
 </head>
 <body>
@@ -71,6 +78,10 @@
       <input id="myStatus" placeholder="Status của bạn... (Enter để lưu)">
     </div>
     <div id="buddyList"></div>
+    <div id="rooms">
+      <h3>🏠 Phòng chat <button onclick="taoPhong()">+ Tạo phòng</button></h3>
+      <div id="roomList"></div>
+    </div>
   </div>
   <div id="chatArea">
     <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
@@ -88,7 +99,7 @@
 
 <script>
 const socket = io();
-let me = null, dangChat = null;
+let me = null, dangChat = null, dangPhong = null;
 const lichSu = {};   // nick -> [html]
 const chuaDoc = {};  // nick -> so tin chua doc
 const EMOS = ['😀','😂','😍','😎','😭','😡','👍','❤️','🙏','🎉','🍻','🚗'];
@@ -128,6 +139,7 @@ socket.on('buddy-list', (list) => {
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
 function moChat(nick) {
+  if (dangPhong) { socket.emit('leave-room', { name: dangPhong }); dangPhong = null; }
   dangChat = nick; chuaDoc[nick] = 0;
   document.getElementById('empty').classList.add('hidden');
   const box = document.getElementById('chatBox');
@@ -169,15 +181,72 @@ socket.on('system', (text) => {
   if (dangChat) themTin(dangChat, `<div class="msg sys">${esc(text)}</div>`);
 });
 
+
+// ---------- Phong chat ----------
+socket.on('room-list', (list) => {
+  document.getElementById('roomList').innerHTML = list.map(r => `
+    <div class="room ${r.name === dangPhong ? 'active' : ''}" onclick="vaoPhong('${r.name.replace(/'/g, "\\'")}')">
+      <span>🏠</span><span>${esc(r.name)}</span>
+      <span class="cnt">${r.count} người</span>
+      ${chuaDoc['room:' + r.name] ? `<span class="badge">${chuaDoc['room:' + r.name]}</span>` : ''}
+    </div>`).join('');
+});
+function taoPhong() {
+  const name = prompt('Tên phòng chat mới:');
+  if (!name) return;
+  socket.emit('create-room', { name }, (res) => {
+    if (res && res.ok) vaoPhong(res.name);
+    else alert(res ? res.error : 'Không tạo được phòng');
+  });
+}
+function vaoPhong(name) {
+  if (dangPhong && dangPhong !== name) socket.emit('leave-room', { name: dangPhong });
+  dangPhong = name; dangChat = null; chuaDoc['room:' + name] = 0;
+  socket.emit('join-room', { name });
+  document.getElementById('empty').classList.add('hidden');
+  document.getElementById('chatBox').classList.remove('hidden');
+  document.getElementById('chatWith').textContent = '🏠 Phòng: ' + name;
+  document.getElementById('msgs').innerHTML = (lichSu['room:' + name] || []).join('');
+  cuonXuong();
+  document.getElementById('msgInput').focus();
+}
+socket.on('room-chat', (msg) => {
+  const cls = msg.from === me ? 'me' : 'them';
+  themTinPhong(msg.room, `<div class="msg ${cls}"><span class="who">${esc(msg.from)}:</span> ${esc(msg.text)}</div>`);
+  if (msg.from !== me) beep(880);
+});
+socket.on('room-system', ({ room, text }) => {
+  themTinPhong(room, `<div class="msg sys">${esc(text)}</div>`);
+});
+socket.on('room-buzz', ({ room, from }) => {
+  themTinPhong(room, `<div class="msg buzzline">🔔 ${esc(from)} vừa BUZZ cả phòng!!</div>`);
+  const app = document.getElementById('app');
+  app.classList.remove('shaking'); void app.offsetWidth; app.classList.add('shaking');
+  beep(220); setTimeout(() => beep(220), 200);
+});
+function themTinPhong(room, html) {
+  const key = 'room:' + room;
+  (lichSu[key] = lichSu[key] || []).push(html);
+  if (dangPhong === room) {
+    document.getElementById('msgs').insertAdjacentHTML('beforeend', html);
+    cuonXuong();
+  } else {
+    chuaDoc[key] = (chuaDoc[key] || 0) + 1;
+    socket.emit('get-rooms');
+  }
+}
+
 function guiTin() {
   const input = document.getElementById('msgInput');
   const text = input.value.trim();
-  if (!text || !dangChat) return;
-  socket.emit('chat', { to: dangChat, text });
+  if (!text) return;
+  if (dangPhong) socket.emit('room-chat', { room: dangPhong, text });
+  else if (dangChat) socket.emit('chat', { to: dangChat, text });
+  else return;
   input.value = '';
 }
 document.getElementById('msgInput').addEventListener('keydown', e => { if (e.key === 'Enter') guiTin(); });
-function guiBuzz() { if (dangChat) socket.emit('buzz', { to: dangChat }); }
+function guiBuzz() { if (dangPhong) socket.emit('room-buzz', { room: dangPhong }); else if (dangChat) socket.emit('buzz', { to: dangChat }); }
 function chenEmo(e) { const i = document.getElementById('msgInput'); i.value += e; i.focus(); }
 
 function beep(freq) {
