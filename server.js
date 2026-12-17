@@ -30,13 +30,55 @@ if (!db.roomManagers || typeof db.roomManagers !== 'object') db.roomManagers = {
 if (!db.pushSubs || typeof db.pushSubs !== 'object') db.pushSubs = {};
 if (!db.roomFollowers || typeof db.roomFollowers !== 'object') db.roomFollowers = {};
 if (!db.mutes || typeof db.mutes !== 'object') db.mutes = {};
+function chuanHoaDb() {
+  if (!db.users || typeof db.users !== 'object') db.users = {};
+  if (!db.banned) db.banned = [];
+  if (!db.history) db.history = {};
+  if (!Array.isArray(db.rooms)) db.rooms = [];
+  if (!db.roomAvatars || typeof db.roomAvatars !== 'object') db.roomAvatars = {};
+  if (!db.roomManagers || typeof db.roomManagers !== 'object') db.roomManagers = {};
+  if (!db.pushSubs || typeof db.pushSubs !== 'object') db.pushSubs = {};
+  if (!db.roomFollowers || typeof db.roomFollowers !== 'object') db.roomFollowers = {};
+  if (!db.mutes || typeof db.mutes !== 'object') db.mutes = {};
+}
+// ---------- Luu du lieu ra ngoai (MongoDB Atlas mien phi) ----------
+// Dat bien moi truong MONGODB_URI tren Render la du lieu khong con mat
+// khi Render khoi dong lai/cap nhat. Chua dat thi luu file nhu cu.
+let mongoCol = null;
 let saveTimer = null;
 function saveDb() {
-  // Gom nhieu lan ghi lai thanh mot (lich su co anh nen file kha lon)
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
+    if (mongoCol) {
+      const { _id, ...data } = db;
+      mongoCol.replaceOne({ _id: 'yahoo-chat' }, { _id: 'yahoo-chat', data }, { upsert: true })
+        .catch(e => console.log('Loi luu MongoDB:', e.message));
+    } else {
+      try { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
+    }
   }, 400);
+}
+async function napDuLieuNgoai() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) { console.log('Chua co MONGODB_URI, luu du lieu vao file (Render mien phi se xoa khi khoi dong lai)'); return; }
+  try {
+    const { MongoClient } = require('mongodb');
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
+    await client.connect();
+    mongoCol = client.db('yahoo_chat').collection('du_lieu');
+    const doc = await mongoCol.findOne({ _id: 'yahoo-chat' });
+    if (doc && doc.data && doc.data.users) {
+      db = doc.data;
+      chuanHoaDb();
+      console.log('Da nap du lieu tu MongoDB:', Object.keys(db.users).length, 'tai khoan');
+    } else {
+      console.log('MongoDB chua co du lieu, se luu du lieu hien tai len');
+      saveDb();
+    }
+  } catch (e) {
+    console.log('Khong ket noi duoc MongoDB, tam luu file:', e.message);
+    mongoCol = null;
+  }
 }
 function hash(pw) { return crypto.createHash('sha256').update('yahoo-' + pw).digest('hex'); }
 
@@ -369,11 +411,22 @@ io.on('connection', (socket) => {
     cb({ ok: true, data: db });
   });
 
-  socket.on('admin-restore', ({ data }, cb) => {
+  socket.on('admin-restore', ({ data, force }, cb) => {
     if (!ADMIN_NICKS.includes(myNick) || typeof cb !== 'function') return;
     try {
       if (!data || typeof data !== 'object' || !data.users || typeof data.users !== 'object')
         return cb({ ok: false, error: 'File sao lưu không đúng định dạng' });
+      // Chot chan khoi phuc nham file gan nhu trong (sao luu sau khi Render
+      // da xoa du lieu): neu du lieu hien tai nhieu hon file, dung lai va
+      // bao ro so lieu de quan tri xac nhan lan hai moi ghi de.
+      const demTin = (h) => (h && typeof h === 'object')
+        ? Object.values(h).reduce((n, m) => n + (Array.isArray(m) ? m.length : 0), 0) : 0;
+      const hienTai = { users: Object.keys(db.users || {}).length, msgs: demTin(db.history) };
+      const trongFile = { users: Object.keys(data.users).length, msgs: demTin(data.history) };
+      if (!force && (hienTai.users > trongFile.users || hienTai.msgs > trongFile.msgs)) {
+        return cb({ ok: false, needForce: true, hienTai, trongFile,
+          error: 'File sao lưu ít dữ liệu hơn dữ liệu hiện tại' });
+      }
       const users = {};
       for (const [nick, u] of Object.entries(data.users).slice(0, 500)) {
         if (!NICK_HOP_LE.test(nick) || !u || !/^[a-f0-9]{64}$/.test(u.passHash || '')) continue;
@@ -484,6 +537,11 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log('May chu chat dang chay tai http://localhost:' + PORT);
+napDuLieuNgoai().then(() => {
+  db.rooms.forEach(n => { if (typeof n === 'string' && n && !rooms.has(n)) rooms.set(n.slice(0, 40), new Set()); });
+  if (!db.vapid) { db.vapid = webpush.generateVAPIDKeys(); saveDb(); }
+  try { webpush.setVapidDetails('mailto:admin@vietbaohiem.life', db.vapid.publicKey, db.vapid.privateKey); } catch (e) {}
+  server.listen(PORT, () => {
+    console.log('May chu chat dang chay tai http://localhost:' + PORT);
+  });
 });

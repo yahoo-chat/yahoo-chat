@@ -9,14 +9,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Yahoo Chat">
 <link rel="manifest" href="/manifest.json">
-<meta name="description" content="Yahoo Chat - phòng chat chia sẻ kiến thức, kinh doanh, tìm ship. Vào chat ngay, không cần cài đặt.">
+<meta name="description" content="Yahoo Chat - app chat kiểu Yahoo ngày xưa, tùy chỉnh hiện đại hơn. Đặt nick là chat ngay, không cần cài đặt.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yahoo Chat">
 <meta property="og:title" content="Yahoo Chat - Vào chat ngay 💬">
-<meta property="og:description" content="Phòng chat chia sẻ kiến thức, kinh doanh, người tìm ship - ship tìm người. Bấm vào, đặt nick là chat, BUZZ như Yahoo ngày xưa!">
-<meta property="og:image" content="https://yahoo-chat-empf.onrender.com/icon-512.png">
+<meta property="og:description" content="App chat kiểu Yahoo ngày xưa, tùy chỉnh hiện đại hơn: đặt nick là chat ngay, có phòng chat chung, BUZZ rung màn hình, đổi avatar, để status. Vào dùng thử nhé!">
+<meta property="og:image" content="https://yahoo-chat-empf.onrender.com/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:url" content="https://yahoo-chat-empf.onrender.com/">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <script src="/socket.io/socket.io.js"></script>
@@ -532,10 +534,14 @@ socket.on('history', (data) => {
 function saoLuuDuLieu() {
   socket.emit('admin-backup', (res) => {
     if (!res || !res.ok) return alert('Không sao lưu được, thử lại sau.');
-    const blob = new Blob([JSON.stringify(res.data)], { type: 'application/json' });
+    const soTaiKhoan = Object.keys((res.data && res.data.users) || {}).length;
+    const duLieu = Object.assign({}, res.data, { _meta: { savedAt: new Date().toISOString(), users: soTaiKhoan } });
+    const blob = new Blob([JSON.stringify(duLieu)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'yahoo-chat-sao-luu-' + new Date().toISOString().slice(0, 10) + '.json';
+    const gio = new Date(); const hai = (n) => String(n).padStart(2, '0');
+    a.download = 'yahoo-chat-sao-luu-' + gio.getFullYear() + '-' + hai(gio.getMonth() + 1) + '-' + hai(gio.getDate())
+      + '-' + hai(gio.getHours()) + hai(gio.getMinutes()) + '-' + soTaiKhoan + 'taikhoan.json';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -548,14 +554,49 @@ document.addEventListener('change', (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  if (!confirm('Khôi phục sẽ thay toàn bộ tài khoản, danh sách khóa và lịch sử chat hiện tại bằng dữ liệu trong file sao lưu. Tiếp tục?')) return;
   file.text().then(txt => {
     let data;
     try { data = JSON.parse(txt); } catch (err) { return alert('File không đúng định dạng sao lưu.'); }
-    socket.emit('admin-restore', { data }, (res) => {
+    if (!data || !data.users || typeof data.users !== 'object')
+      return alert('File không đúng định dạng sao lưu.');
+    const nicks = Object.keys(data.users);
+    const soTin = (data.history && typeof data.history === 'object')
+      ? Object.values(data.history).reduce((n, m) => n + (Array.isArray(m) ? m.length : 0), 0) : 0;
+    const soPhong = Array.isArray(data.rooms) ? data.rooms.length : 0;
+    let thongTin = 'File: ' + file.name + '\nTrong file có: ' + nicks.length + ' tài khoản'
+      + (nicks.length ? ' (' + nicks.slice(0, 8).join(', ') + (nicks.length > 8 ? ', ...' : '') + ')' : '')
+      + ', ' + soPhong + ' phòng tự tạo, ' + soTin + ' tin nhắn.';
+    if (data._meta && data._meta.savedAt)
+      thongTin += '\nSao lưu lúc: ' + new Date(data._meta.savedAt).toLocaleString('vi-VN');
+    if (nicks.length <= 1 || soTin === 0)
+      thongTin += '\n\n⚠️ CẢNH BÁO: file này gần như TRỐNG — nhiều khả năng được sao lưu SAU KHI dữ liệu đã bị xóa. Khôi phục file này sẽ ghi đè dữ liệu hiện tại về gần như trắng.';
+    if (!confirm(thongTin + '\n\nKhôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong file. Trước khi ghi đè, app tự tải một file sao lưu dữ liệu hiện tại về máy để bạn quay lại được. Tiếp tục?')) return;
+    const guiKhoiPhuc = (force) => socket.emit('admin-restore', { data, force: !!force }, (res) => {
+      if (res && res.needForce) {
+        const hoi = '⚠️ Dữ liệu HIỆN TẠI nhiều hơn trong file:\n'
+          + '- Hiện tại: ' + res.hienTai.users + ' tài khoản, ' + res.hienTai.msgs + ' tin nhắn\n'
+          + '- Trong file: ' + res.trongFile.users + ' tài khoản, ' + res.trongFile.msgs + ' tin nhắn\n\n'
+          + 'Khôi phục tiếp sẽ MẤT phần chênh lệch. Chỉ tiếp tục nếu bạn chắc chắn file này mới là bản đúng. Tiếp tục ghi đè?';
+        if (confirm(hoi)) guiKhoiPhuc(true);
+        return;
+      }
       if (!res || !res.ok) return alert((res && res.error) || 'Không khôi phục được.');
       alert('Khôi phục xong: ' + res.users + ' tài khoản, ' + res.banned + ' nick bị khóa. Trang sẽ tải lại.');
       location.reload();
+    });
+    // Tu sao luu du lieu hien tai truoc khi ghi de, de khoi phuc nham con quay lai duoc.
+    socket.emit('admin-backup', (res) => {
+      try {
+        if (res && res.ok) {
+          const blob = new Blob([JSON.stringify(res.data)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'truoc-khi-khoi-phuc-' + new Date().toISOString().slice(0, 10) + '.json';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        }
+      } catch (err) {}
+      guiKhoiPhuc(false);
     });
   });
 });
@@ -858,7 +899,7 @@ function beep(freq) {
   <div class="box">
     <h3>👤 Hồ sơ của tôi</h3>
     <label>Số điện thoại / Zalo<input id="pfPhone" placeholder="Ví dụ: 0899.85.1985"></label>
-    <label>Nghề nghiệp<input id="pfJob" placeholder="Ví dụ: Bán bảo hiểm ô tô, shipper..."></label>
+    <label>Nghề nghiệp<input id="pfJob" placeholder="Ví dụ: Nhân viên văn phòng, sinh viên..."></label>
     <label>Khu vực<input id="pfArea" placeholder="Ví dụ: Hà Đông, Hà Nội"></label>
     <div>
       <button onclick="luuHoSo()">Lưu hồ sơ</button>
