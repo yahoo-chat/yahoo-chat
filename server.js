@@ -20,7 +20,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // ---------- Luu tai khoan vao file data.json ----------
 const DATA_FILE = path.join(__dirname, 'data.json');
-let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {}, vapid: null, pushSubs: {}, roomFollowers: {}, mutes: {} }; // nick -> { passHash, status, avatar }
+let db = { users: {}, banned: [], history: {}, rooms: [], roomAvatars: {}, roomManagers: {}, vapid: null, pushSubs: {}, roomFollowers: {}, mutes: {}, chatPerms: {}, pins: {} }; // nick -> { passHash, status, avatar }
 try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) {}
 if (!db.banned) db.banned = [];
 if (!db.history) db.history = {};
@@ -30,6 +30,8 @@ if (!db.roomManagers || typeof db.roomManagers !== 'object') db.roomManagers = {
 if (!db.pushSubs || typeof db.pushSubs !== 'object') db.pushSubs = {};
 if (!db.roomFollowers || typeof db.roomFollowers !== 'object') db.roomFollowers = {};
 if (!db.mutes || typeof db.mutes !== 'object') db.mutes = {};
+  if (!db.chatPerms || typeof db.chatPerms !== 'object') db.chatPerms = {};
+  if (!db.pins || typeof db.pins !== 'object') db.pins = {};
 function chuanHoaDb() {
   if (!db.users || typeof db.users !== 'object') db.users = {};
   if (!db.banned) db.banned = [];
@@ -40,6 +42,8 @@ function chuanHoaDb() {
   if (!db.pushSubs || typeof db.pushSubs !== 'object') db.pushSubs = {};
   if (!db.roomFollowers || typeof db.roomFollowers !== 'object') db.roomFollowers = {};
   if (!db.mutes || typeof db.mutes !== 'object') db.mutes = {};
+  if (!db.chatPerms || typeof db.chatPerms !== 'object') db.chatPerms = {};
+  if (!db.pins || typeof db.pins !== 'object') db.pins = {};
 }
 // ---------- Luu du lieu ra ngoai (MongoDB Atlas mien phi) ----------
 // Dat bien moi truong MONGODB_URI tren Render la du lieu khong con mat
@@ -200,7 +204,7 @@ io.on('connection', (socket) => {
     myNick = nick;
     online.set(socket.id, nick);
     socket.join('user:' + nick);
-    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick), profile: db.users[nick].profile || {}, vapidKey: db.vapid.publicKey, mutes: db.mutes[nick] || { all: false, users: [], rooms: [] } });
+    cb({ ok: true, nick, status: db.users[nick].status, avatar: db.users[nick].avatar, isAdmin: ADMIN_NICKS.includes(nick), profile: db.users[nick].profile || {}, vapidKey: db.vapid.publicKey, mutes: db.mutes[nick] || { all: false, users: [], rooms: [] }, blocked: Object.entries(db.chatPerms).filter(([k,v]) => v === 'blocked:' + nick).map(([k]) => k.split('|').find(n => n !== nick)) });
     phatDanhSach();
     socket.emit('room-list', danhSachPhong());
     const lichSuCuaToi = {};
@@ -209,22 +213,81 @@ io.on('connection', (socket) => {
       if (!key.startsWith('room:') && key.split('|').includes(nick)) lichSuCuaToi[key] = msgs;
     });
     socket.emit('history', lichSuCuaToi);
+    const yeuCauCho = Object.entries(db.chatPerms)
+      .filter(([k, v]) => v.startsWith('pending:') && k.split('|').includes(nick) && v !== 'pending:' + nick)
+      .map(([k]) => k.split('|').find(n => n !== nick));
+    socket.emit('chat-requests', yeuCauCho);
     socket.broadcast.emit('system', `${nick} vừa đăng nhập`);
   });
 
-  socket.on('chat', ({ to, text, image }) => {
+  socket.on('chat', ({ to, text, image }, ack) => {
     if (!myNick || !to || (!text && !image) || quaNhanh()) return;
     if (!db.users[to]) return;
+    // Lan dau chat rieng can nguoi kia dong y (chong spam); quan tri duoc mien
+    if (to !== myNick && !ADMIN_NICKS.includes(myNick)) {
+      const khoa = khoaCap(myNick, to);
+      const quyen = db.chatPerms[khoa];
+      if (quyen === 'blocked:' + to || quyen === 'blocked:' + myNick) { if (ack) ack({ ok: false, lyDo: 'blocked' }); return; }
+      // Bi tu choi thi 7 ngay sau moi duoc gui yeu cau lai, tranh spam thong bao
+      if (typeof quyen === 'string' && quyen.startsWith('rejected:' + to + ':')) {
+        const lucTuChoi = Number(quyen.split(':')[2]) || 0;
+        if (Date.now() - lucTuChoi < 7 * 24 * 60 * 60 * 1000) { if (ack) ack({ ok: false, lyDo: 'rejected' }); return; }
+      }
+      // Da tung chat rieng voi nhau tu truoc (truoc khi co co che dong y)
+      // thi khong bat xin phep lai
+      if (!quyen && (db.history[khoa] || []).length) { db.chatPerms[khoa] = 'ok'; saveDb(); }
+      else if (quyen !== 'ok') {
+        if (quyen === 'pending:' + to) {
+          db.chatPerms[khoa] = 'ok'; saveDb(); // hai ben cung muon chat
+          io.to('user:' + to).emit('chat-accepted', { from: myNick });
+        } else {
+          if (quyen !== 'pending:' + myNick) {
+            db.chatPerms[khoa] = 'pending:' + myNick; saveDb();
+            io.to('user:' + to).emit('chat-request', { from: myNick, avatar: db.users[myNick].avatar, status: db.users[myNick].status });
+            guiPush(to, 'Yahoo Chat', myNick + ' muốn chat với bạn', myNick, null);
+          }
+          if (ack) ack({ ok: false, lyDo: 'pending' });
+          return;
+        }
+      }
+    }
+    if (ack) ack({ ok: true });
     if (image && !anhHopLe(image, 900000)) return;
-    const msg = { from: myNick, to, avatar: db.users[myNick].avatar, status: db.users[myNick].status, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
+    const msg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), from: myNick, to, avatar: db.users[myNick].avatar, status: db.users[myNick].status, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu(khoaCap(myNick, to), msg);
     io.to('user:' + to).emit('chat', msg);
     if (to !== myNick) guiPush(to, 'Yahoo Chat: ' + myNick, msg.text || 'Đã gửi một ảnh', myNick, null);
     socket.emit('chat', msg); // hien lai cho chinh minh
   });
 
+  socket.on('chat-respond', ({ from, dongY }) => {
+    if (!myNick || !from || !db.users[from]) return;
+    const khoa = khoaCap(myNick, from);
+    if (db.chatPerms[khoa] !== 'pending:' + from) return;
+    if (dongY) {
+      db.chatPerms[khoa] = 'ok'; saveDb();
+      io.to('user:' + from).emit('chat-accepted', { from: myNick });
+    } else {
+      db.chatPerms[khoa] = 'rejected:' + myNick + ':' + Date.now(); saveDb();
+    }
+  });
+  socket.on('chat-block', ({ nick, chan }) => {
+    if (!myNick || !nick || nick === myNick || !db.users[nick]) return;
+    const khoa = khoaCap(myNick, nick);
+    if (chan) db.chatPerms[khoa] = 'blocked:' + myNick;
+    else if (db.chatPerms[khoa] === 'blocked:' + myNick) db.chatPerms[khoa] = 'unblocked:' + myNick; // bo chan xong phai xin chat lai, khong tu mo lai du da co lich su cu
+    saveDb();
+  });
+
   socket.on('buzz', ({ to }) => {
-    if (!myNick || !to || quaNhanh()) return;
+    if (!myNick || !to || !db.users[to] || quaNhanh()) return;
+    // BUZZ cung phai qua co che dong y/chan nhu tin nhan, khong thi nguoi la
+    // rung man hinh spam duoc du chua duoc dong y chat
+    const khoa = khoaCap(myNick, to);
+    const quyen = db.chatPerms[khoa];
+    if (quyen === 'blocked:' + to) return;
+    if (to !== myNick && !ADMIN_NICKS.includes(myNick)
+        && quyen !== 'ok' && !(!quyen && (db.history[khoa] || []).length)) return;
     io.to('user:' + to).emit('buzz', { from: myNick });
   });
 
@@ -340,8 +403,26 @@ io.on('connection', (socket) => {
     const fl = db.roomFollowers[name] = db.roomFollowers[name] || [];
     if (!fl.includes(myNick)) { fl.push(myNick); saveDb(); }
     socket.emit('room-history', { room: name, msgs: db.history['room:' + name] || [] });
+    socket.emit('room-pin', { room: name, pin: db.pins[name] || null });
     io.to('room:' + name).emit('room-system', { room: name, text: `${myNick} đã vào phòng` });
     phatDanhSachPhong(); phatThanhVien(name);
+  });
+
+  // ---------- Ghim tin nhan/anh trong phong (quan tri + quan ly phong) ----------
+  socket.on('pin-msg', ({ room, id }) => {
+    if (!myNick || !rooms.has(room)) return;
+    if (!ADMIN_NICKS.includes(myNick) && db.roomManagers[room] !== myNick) return;
+    const msg = (db.history['room:' + room] || []).find(m => m.id === id);
+    if (!msg || msg.recalled) return;
+    db.pins[room] = { id: msg.id, from: msg.from, text: msg.text, image: msg.image, time: msg.time, pinnedBy: myNick };
+    saveDb();
+    io.to('room:' + room).emit('room-pin', { room, pin: db.pins[room] });
+  });
+  socket.on('unpin-msg', ({ room }) => {
+    if (!myNick || !rooms.has(room)) return;
+    if (!ADMIN_NICKS.includes(myNick) && db.roomManagers[room] !== myNick) return;
+    delete db.pins[room]; saveDb();
+    io.to('room:' + room).emit('room-pin', { room, pin: null });
   });
 
   socket.on('leave-room', ({ name }) => {
@@ -356,13 +437,54 @@ io.on('connection', (socket) => {
     if (!myNick || !rooms.has(room) || (!text && !image) || quaNhanh()) return;
     if (!rooms.get(room).has(myNick)) return; // phai o trong phong moi chat duoc
     if (image && !anhHopLe(image, 900000)) return;
-    const msg = { room, from: myNick, avatar: db.users[myNick].avatar, status: db.users[myNick].status,
+    const msg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), room, from: myNick, avatar: db.users[myNick].avatar, status: db.users[myNick].status,
                   text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
     luuLichSu('room:' + room, msg);
     io.to('room:' + room).emit('room-chat', msg);
     (db.roomFollowers[room] || []).forEach(nick => {
       if (nick !== myNick) guiPush(nick, 'Yahoo Chat: ' + myNick + ' trong phòng ' + room, msg.text || 'Đã gửi một ảnh', myNick, room);
     });
+  });
+
+  // ---------- Thu hoi / sua tin nhan; quan tri xoa tin vi pham ----------
+  function timTin(id, room, to) {
+    if (room) return { msg: (db.history['room:' + room] || []).find(m => m.id === id) };
+    const rieng = (db.history[khoaCap(myNick, to || '')] || []).find(m => m.id === id);
+    if (rieng) return { msg: rieng };
+    // Quan tri tim trong moi cuoc chat rieng
+    if (ADMIN_NICKS.includes(myNick)) {
+      for (const arr of Object.values(db.history)) {
+        const m = arr.find(x => x.id === id);
+        if (m) return { msg: m };
+      }
+    }
+    return { msg: null };
+  }
+  function phatCapNhatTin(msg, room) {
+    const goi = { id: msg.id, room: room || null, from: msg.from, to: msg.to || null,
+                  text: msg.text, image: msg.image, recalled: !!msg.recalled, edited: !!msg.edited };
+    if (room) io.to('room:' + room).emit('msg-updated', goi);
+    else { io.to('user:' + msg.from).emit('msg-updated', goi); io.to('user:' + msg.to).emit('msg-updated', goi); }
+  }
+  socket.on('msg-recall', ({ id, room, to }) => {
+    if (!myNick || !id) return;
+    const { msg } = timTin(id, room, to);
+    if (!msg || msg.recalled) return;
+    const laQuanTri = ADMIN_NICKS.includes(myNick);
+    const laQuanLyPhong = room && db.roomManagers[room] === myNick;
+    if (msg.from !== myNick && !laQuanTri && !laQuanLyPhong) return;
+    msg.recalled = true; msg.text = ''; msg.image = null;
+    msg.recalledBy = msg.from === myNick ? 'self' : 'admin';
+    saveDb(); phatCapNhatTin(msg, room);
+  });
+  socket.on('msg-edit', ({ id, room, to, text }) => {
+    if (!myNick || !id || !text) return;
+    const { msg } = timTin(id, room, to);
+    if (!msg || msg.recalled || msg.from !== myNick || msg.image) return;
+    if (Date.now() - msg.time > 30 * 60 * 1000) return; // chi sua trong 30 phut
+    msg.text = locTuBay(String(text)).slice(0, 1000);
+    msg.edited = true;
+    saveDb(); phatCapNhatTin(msg, room);
   });
 
   socket.on('room-buzz', ({ room }) => {
@@ -448,13 +570,16 @@ io.on('connection', (socket) => {
         for (const [key, msgs] of Object.entries(data.history).slice(0, 500)) {
           if (!Array.isArray(msgs)) continue;
           history[String(key).slice(0, 120)] = msgs.slice(-50).filter(m => m && typeof m === 'object').map(m => ({
+            id: typeof m.id === 'string' ? m.id.slice(0, 60) : (Date.now() + '-' + Math.random().toString(36).slice(2, 8)),
+            recalled: !!m.recalled, edited: !!m.edited,
+            recalledBy: (m.recalledBy === 'self' || m.recalledBy === 'admin') ? m.recalledBy : undefined,
             room: typeof m.room === 'string' ? m.room.slice(0, 40) : undefined,
             from: typeof m.from === 'string' ? m.from.slice(0, 30) : '',
             to: typeof m.to === 'string' ? m.to.slice(0, 30) : undefined,
             avatar: avatarHopLe(m.avatar) ? m.avatar : '😀',
             status: locTuBay(String(m.status || '')).slice(0, 80),
-            text: locTuBay(String(m.text || '')).slice(0, 1000),
-            image: anhHopLe(m.image, 900000) ? m.image : null,
+            text: m.recalled ? '' : locTuBay(String(m.text || '')).slice(0, 1000),
+            image: m.recalled ? null : (anhHopLe(m.image, 900000) ? m.image : null),
             time: typeof m.time === 'number' ? m.time : Date.now()
           }));
         }
@@ -499,7 +624,38 @@ io.on('connection', (socket) => {
             roomFollowers[String(n).slice(0, 40)] = nicks.filter(x => typeof x === 'string' && NICK_HOP_LE.test(x)).slice(0, 500);
         }
       }
-      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers, vapid, pushSubs, roomFollowers };
+      const mutes = {};
+      if (data.mutes && typeof data.mutes === 'object') {
+        for (const [nick, m] of Object.entries(data.mutes).slice(0, 500)) {
+          if (!NICK_HOP_LE.test(nick) || !m || typeof m !== 'object') continue;
+          mutes[nick] = { all: !!m.all,
+            users: Array.isArray(m.users) ? m.users.filter(x => typeof x === 'string').slice(0, 200) : [],
+            rooms: Array.isArray(m.rooms) ? m.rooms.filter(x => typeof x === 'string').slice(0, 200) : [] };
+        }
+      }
+      const chatPerms = {};
+      if (data.chatPerms && typeof data.chatPerms === 'object') {
+        for (const [k, v] of Object.entries(data.chatPerms).slice(0, 2000)) {
+          if (typeof v !== 'string') continue;
+          if (v === 'ok' || /^(pending|blocked|unblocked):[^|:]{1,30}$/.test(v) || /^rejected:[^|:]{1,30}:\d+$/.test(v))
+            chatPerms[String(k).slice(0, 70)] = v;
+        }
+      }
+      const pins = {};
+      if (data.pins && typeof data.pins === 'object') {
+        for (const [n, pin] of Object.entries(data.pins).slice(0, 100)) {
+          if (!pin || typeof pin !== 'object') continue;
+          pins[String(n).slice(0, 40)] = {
+            id: typeof pin.id === 'string' ? pin.id.slice(0, 60) : '',
+            from: typeof pin.from === 'string' ? pin.from.slice(0, 30) : '',
+            text: locTuBay(String(pin.text || '')).slice(0, 1000),
+            image: anhHopLe(pin.image, 900000) ? pin.image : null,
+            time: typeof pin.time === 'number' ? pin.time : Date.now(),
+            pinnedBy: typeof pin.pinnedBy === 'string' ? pin.pinnedBy.slice(0, 30) : '' };
+        }
+      }
+      db = { users, banned, history, rooms: roomNames, roomAvatars, roomManagers, vapid, pushSubs, roomFollowers, mutes, chatPerms, pins };
+      chuanHoaDb();
       try { webpush.setVapidDetails('mailto:admin@vietbaohiem.life', db.vapid.publicKey, db.vapid.privateKey); } catch (e) {}
       // Danh sach phong phai khop dung file sao luu: phong tu tao khong co
       // trong file thi go khoi danh sach dang chay, tranh phong da xoa song lai.

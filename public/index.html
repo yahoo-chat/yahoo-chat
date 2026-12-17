@@ -149,6 +149,7 @@
               padding:10px 14px; font-size:14px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.2); }
   #inAppBar button { background:#7b0099; color:#fff; border:0; border-radius:6px; padding:7px 14px;
                      font-weight:bold; cursor:pointer; margin-left:8px; }
+.tinBtn{background:none;border:none;cursor:pointer;font-size:12px;opacity:.45;padding:0 2px}.tinBtn:hover{opacity:1}.thuHoi{color:#999}.daSua{color:#999;font-size:11px}
 </style>
 </head>
 <body>
@@ -194,7 +195,7 @@
   <div id="chatArea">
     <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
     <div id="chatBox" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="muteBtn" style="background:#666;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="tatBatThongBaoCuocChat()">🔕</button><button id="mgrBtn" class="hidden" style="background:#f5a623;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chiDinhQuanLy()">👑 Quản lý</button><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
+      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="blockBtn" class="hidden" style="background:#333;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chanNguoiNay()">⛔ Chặn</button><button id="muteBtn" style="background:#666;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="tatBatThongBaoCuocChat()">🔕</button><button id="mgrBtn" class="hidden" style="background:#f5a623;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chiDinhQuanLy()">👑 Quản lý</button><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
       <div id="memberBar" class="hidden"></div>
       <div id="msgs"></div>
       <div id="emos"></div>
@@ -210,7 +211,7 @@
 
 <script>
 const socket = io({ transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 3000 });
-let me = null, dangChat = null, dangPhong = null, isAdmin = false, banBe = {}, hoSoCuaToi = {}, phongInfo = {}, mutes = { all: false, users: [], rooms: [] };
+let me = null, dangChat = null, dangPhong = null, isAdmin = false, banBe = {}, hoSoCuaToi = {}, phongInfo = {}, mutes = { all: false, users: [], rooms: [] }, daChan = [];
 const lichSu = {};   // nick -> [html]
 const chuaDoc = {};  // nick -> so tin chua doc
 setInterval(() => { fetch('/manifest.json').catch(() => {}); }, 4 * 60 * 1000);
@@ -226,7 +227,7 @@ function dangNhap() {
   localStorage.setItem('yahoo-pass', password);
   socket.emit('login', { nick, password }, (res) => {
     if (!res.ok) { localStorage.removeItem('yahoo-pass'); document.getElementById('loginErr').textContent = res.error; return; }
-    me = res.nick; isAdmin = !!res.isAdmin; hoSoCuaToi = res.profile || {}; xinQuyenThongBao(); dangKyPush(res.vapidKey); mutes = res.mutes || mutes; veNutMute();
+    me = res.nick; isAdmin = !!res.isAdmin; daDangNhapXong = true; hoSoCuaToi = res.profile || {}; xinQuyenThongBao(); dangKyPush(res.vapidKey); mutes = res.mutes || mutes; daChan = res.blocked || []; veNutMute();
     document.getElementById('adminBar').classList.toggle('hidden', !isAdmin);
     document.getElementById('myNick').textContent = me;
     veAvatarCuaToi(res.avatar);
@@ -376,7 +377,7 @@ function xuLyFileAva(e) {
 const PHONG_MAC_DINH = ['Phòng chung', 'Tám chuyện', 'Bảo hiểm ô tô'];
 socket.on('room-list', (list) => {
   list.forEach(r => phongInfo[r.name] = r);
-  capNhatNutPhong(); veNutMute();
+  capNhatNutPhong(); veNutMute(); veTinGhim();
   document.getElementById('roomList').innerHTML = list.map(r => {
     const ava = anhOk(r.avatar)
       ? `<img class="avaMini" src="${r.avatar}">`
@@ -459,12 +460,62 @@ function vaoPhong(name) {
   cuonXuong();
   document.getElementById('msgInput').focus();
 }
+
+// ---------- Thu hoi / sua / xoa tin nhan ----------
+function nutTin(msg, room) {
+  if (!msg.id || msg.recalled) return '';
+  const thamSo = `'${msg.id}', ${room ? attrArg(room) : 'null'}, ${room ? 'null' : attrArg(msg.from === me ? msg.to : msg.from)}`;
+  let nut = '';
+  if (msg.from === me) {
+    if (!msg.image && Date.now() - msg.time < 30 * 60 * 1000)
+      nut += ` <button class="tinBtn" title="Sửa tin nhắn" onclick="suaTin(${thamSo}, this)">✏️</button>`;
+    nut += ` <button class="tinBtn" title="Thu hồi tin nhắn" onclick="thuHoiTin(${thamSo})">↩️</button>`;
+  } else if (isAdmin) {
+    nut += ` <button class="tinBtn" title="Xóa tin nhắn vi phạm (quản trị)" onclick="thuHoiTin(${thamSo})">🗑</button>`;
+  }
+  if (room && (isAdmin || (phongInfo[room] && phongInfo[room].manager === me)))
+    nut += ` <button class="tinBtn" title="Ghim tin nhắn này lên đầu phòng" onclick="socket.emit('pin-msg',{room:${attrArg(room)},id:'${msg.id}'})">📌</button>`;
+  return nut;
+}
+function noiDungTin(msg) {
+  if (msg.recalled)
+    return `<i class="thuHoi">${msg.recalledBy === 'admin' ? 'Tin nhắn đã bị quản trị viên xóa' : 'Tin nhắn đã được thu hồi'}</i>`;
+  return `${esc(msg.text || '')}${msg.edited ? ' <span class="daSua">(đã sửa)</span>' : ''}${anhOk(msg.image) ? `<img class="chatimg" src="${msg.image}">` : ''}`;
+}
+function thuHoiTin(id, room, to) {
+  if (!confirm('Thu hồi/xóa tin nhắn này? Mọi người sẽ không thấy nội dung nữa.')) return;
+  socket.emit('msg-recall', { id, room, to });
+}
+function suaTin(id, room, to, btn) {
+  const cu = btn.closest('.msg').dataset.text || '';
+  const moi = prompt('Sửa tin nhắn:', cu);
+  if (moi && moi.trim() && moi.trim() !== cu) socket.emit('msg-edit', { id, room, to, text: moi.trim() });
+}
+socket.on('msg-updated', (u) => {
+  document.querySelectorAll(`[data-mid="${u.id}"]`).forEach(el => {
+    const span = el.querySelector('.noiDung');
+    if (span) span.innerHTML = noiDungTin(u);
+    el.querySelectorAll('.tinBtn').forEach(b => b.remove());
+    if (!u.recalled) el.dataset.text = u.text || '';
+  });
+  Object.keys(lichSu).forEach(k => {
+    lichSu[k] = lichSu[k].map(h => {
+      if (!h.includes(`data-mid="${u.id}"`)) return h;
+      const tmp = document.createElement('div'); tmp.innerHTML = h;
+      const el = tmp.firstChild;
+      const span = el.querySelector('.noiDung');
+      if (span) span.innerHTML = noiDungTin(u);
+      el.querySelectorAll('.tinBtn').forEach(b => b.remove());
+      return el.outerHTML;
+    });
+  });
+});
 function veTinRieng(msg) {
   const cls = msg.from === me ? 'me' : 'them';
   const ava = anhOk(msg.avatar)
     ? `<img class="avaMini" src="${msg.avatar}">` : `<span>${esc(msg.avatar || '😀')}</span> `;
   const st = msg.status ? ` <span class="stMini">(${esc(msg.status)})</span>` : '';
-  return `<div class="msg ${cls}">${ava}<span class="who">${esc(msg.from)}:</span>${st} ${esc(msg.text || '')}${anhOk(msg.image) ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`;
+  return `<div class="msg ${cls}" data-mid="${msg.id || ''}" data-text="${esc(msg.text || '')}">${ava}<span class="who">${esc(msg.from)}:</span>${st} <span class="noiDung">${noiDungTin(msg)}</span>${nutTin(msg, null)}</div>`;
 }
 function veTinPhong(msg) {
   const cls = msg.from === me ? 'me' : 'them';
@@ -473,7 +524,7 @@ function veTinPhong(msg) {
   const bamDuoc = msg.from !== me
     ? ` class="who clickable" title="Bấm để chat riêng" onclick="moChat(${attrArg(msg.from)})"` : ' class="who"';
   const st = msg.status ? ` <span class="stMini">(${esc(msg.status)})</span>` : '';
-  return `<div class="msg ${cls}">${ava}<span${bamDuoc}>${esc(msg.from)}:</span>${st} ${esc(msg.text || '')}${anhOk(msg.image) ? `<img class="chatimg" src="${msg.image}">` : ''}</div>`;
+  return `<div class="msg ${cls}" data-mid="${msg.id || ''}" data-text="${esc(msg.text || '')}">${ava}<span${bamDuoc}>${esc(msg.from)}:</span>${st} <span class="noiDung">${noiDungTin(msg)}</span>${nutTin(msg, msg.room)}</div>`;
 }
 socket.on('room-chat', (msg) => {
   themTinPhong(msg.room, veTinPhong(msg));
@@ -627,6 +678,8 @@ function veNutMute() {
   if (dangPhong) dangTat = mutes.rooms.includes(dangPhong);
   else if (dangChat) dangTat = mutes.users.includes(dangChat);
   btn.textContent = dangTat ? '🔔 Bật TB' : '🔕 Tắt TB';
+  const bb = document.getElementById('blockBtn');
+  if (bb) { bb.classList.toggle('hidden', !dangChat); bb.textContent = (dangChat && daChan.includes(dangChat)) ? '✅ Bỏ chặn' : '⛔ Chặn'; }
   btn.title = dangTat ? 'Bật lại thông báo cuộc chat này' : 'Tắt thông báo cuộc chat này';
 }
 function tatBatThongBaoToanBo() {
@@ -853,17 +906,127 @@ document.addEventListener('change', (e) => {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const data = c.toDataURL('image/jpeg', 0.82);
     if (dangPhong) socket.emit('room-chat', { room: dangPhong, text: '', image: data });
-    else socket.emit('chat', { to: dangChat, text: '', image: data });
+    else socket.emit('chat', { to: dangChat, text: '', image: data }, (res) => {
+    if (res && !res.ok) themTin(dangChat, '<div class="msg sys">⏳ Cần người kia đồng ý chat trước khi gửi ảnh.</div>');
+  });
   };
   img.src = URL.createObjectURL(file);
 });
+
+
+// ---------- Yeu cau chat lan dau (chong spam) + chan nguoi dung ----------
+let yeuCauChat = [];
+function veYeuCauChat() {
+  let hop = document.getElementById('yeuCauChat');
+  if (!hop) {
+    hop = document.createElement('div');
+    hop.id = 'yeuCauChat';
+    hop.style.cssText = 'background:#fff8e1;border-bottom:2px solid #f5a623;padding:8px 12px;font-size:14px';
+    const app = document.getElementById('app');
+    app.parentNode.insertBefore(hop, app);
+  }
+  if (!yeuCauChat.length) { hop.style.display = 'none'; return; }
+  hop.style.display = 'block';
+  hop.innerHTML = yeuCauChat.map(n =>
+    `<div style="margin:4px 0">💬 <b>${esc(n)}</b> muốn chat với bạn
+       <button onclick="traLoiYeuCau(${attrArg(n)}, true)" style="background:#2e9e4f;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-weight:bold;cursor:pointer">Đồng ý</button>
+       <button onclick="traLoiYeuCau(${attrArg(n)}, false)" style="background:#999;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-weight:bold;cursor:pointer">Từ chối</button>
+       <button onclick="chanNick(${attrArg(n)})" style="background:#333;color:#fff;border:0;border-radius:6px;padding:4px 10px;font-weight:bold;cursor:pointer">⛔ Chặn</button>
+     </div>`).join('');
+}
+function traLoiYeuCau(nick, dongY) {
+  socket.emit('chat-respond', { from: nick, dongY });
+  yeuCauChat = yeuCauChat.filter(n => n !== nick);
+  veYeuCauChat();
+  if (dongY) moChat(nick);
+}
+function chanNick(nick) {
+  if (!confirm('Chặn ' + nick + '? Người này sẽ không nhắn tin riêng hay BUZZ cho bạn được nữa.')) return;
+  socket.emit('chat-block', { nick, chan: true });
+  if (!daChan.includes(nick)) daChan.push(nick);
+  yeuCauChat = yeuCauChat.filter(n => n !== nick);
+  veYeuCauChat(); veNutMute();
+}
+function chanNguoiNay() {
+  if (!dangChat) return;
+  if (daChan.includes(dangChat)) {
+    if (!confirm('Bỏ chặn ' + dangChat + '? Người này sẽ phải gửi yêu cầu chat lại từ đầu.')) return;
+    socket.emit('chat-block', { nick: dangChat, chan: false });
+    daChan = daChan.filter(n => n !== dangChat);
+    veNutMute();
+  } else chanNick(dangChat);
+}
+socket.on('chat-request', ({ from }) => {
+  if (!yeuCauChat.includes(from)) yeuCauChat.push(from);
+  veYeuCauChat(); beep(660);
+  thongBaoTinMoi(from, 'muốn chat với bạn');
+});
+socket.on('chat-requests', (danhSach) => { yeuCauChat = danhSach || []; veYeuCauChat(); });
+socket.on('chat-accepted', ({ from }) => {
+  themTin(from, `<div class="msg sys">✅ ${esc(from)} đã đồng ý chat với bạn. Nhắn tin được rồi!</div>`);
+});
+
+
+// ---------- Tin ghim trong phong ----------
+let tinGhim = {};
+function veTinGhim() {
+  let hop = document.getElementById('tinGhim');
+  if (!hop) {
+    hop = document.createElement('div');
+    hop.id = 'tinGhim';
+    hop.style.cssText = 'background:#f3e8fd;border-bottom:2px solid #7b0099;padding:8px 12px;font-size:14px';
+    const msgs = document.getElementById('msgs');
+    msgs.parentNode.insertBefore(hop, msgs);
+  }
+  const pin = dangPhong ? tinGhim[dangPhong] : null;
+  if (!pin) { hop.style.display = 'none'; return; }
+  const duocBo = isAdmin || (phongInfo[dangPhong] && phongInfo[dangPhong].manager === me);
+  hop.style.display = 'block';
+  hop.innerHTML = `📌 <b>Tin ghim</b> — <b>${esc(pin.from)}:</b> ${esc(pin.text || '')}`
+    + (anhOk(pin.image) ? `<br><img class="chatimg" src="${pin.image}" style="max-width:220px">` : '')
+    + (duocBo ? ` <button onclick="socket.emit('unpin-msg',{room:${attrArg(dangPhong)}})" style="background:#999;color:#fff;border:0;border-radius:6px;padding:3px 9px;font-weight:bold;cursor:pointer">Bỏ ghim</button>` : '');
+}
+socket.on('room-pin', ({ room, pin }) => { tinGhim[room] = pin; veTinGhim(); });
+
+// ---------- Sua loi trang thai online khi quay lai app ----------
+// Dien thoai tam dung app lam mat ket noi; khi mo lai tu dang nhap lai
+// de nguoi khac thay minh online, khong can F5.
+let daDangNhapXong = false;
+socket.on('connect', () => {
+  if (!daDangNhapXong) return;
+  const n = localStorage.getItem('yahoo-nick'), p = localStorage.getItem('yahoo-pass');
+  if (n && p) dangNhapLai(n, p);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !daDangNhapXong) return;
+  if (!socket.connected) socket.connect();
+  else {
+    const n = localStorage.getItem('yahoo-nick'), p = localStorage.getItem('yahoo-pass');
+    if (n && p) dangNhapLai(n, p);
+  }
+});
+function dangNhapLai(n, p) {
+  socket.emit('login', { nick: n, password: p }, (res) => {
+    if (res && res.ok) {
+      me = res.nick; isAdmin = !!res.isAdmin;
+      if (dangPhong) socket.emit('join-room', { name: dangPhong });
+    }
+  });
+}
 
 function guiTin() {
   const input = document.getElementById('msgInput');
   const text = input.value.trim();
   if (!text) return;
   if (dangPhong) socket.emit('room-chat', { room: dangPhong, text });
-  else if (dangChat) socket.emit('chat', { to: dangChat, text });
+  else if (dangChat) socket.emit('chat', { to: dangChat, text }, (res) => {
+    if (res && !res.ok && res.lyDo === 'pending')
+      themTin(dangChat, '<div class="msg sys">⏳ Đã gửi yêu cầu chat. Khi người kia đồng ý, bạn mới nhắn tin được.</div>');
+    if (res && !res.ok && res.lyDo === 'blocked')
+      themTin(dangChat, '<div class="msg sys">Không gửi được tin nhắn tới người này.</div>');
+    if (res && !res.ok && res.lyDo === 'rejected')
+      themTin(dangChat, '<div class="msg sys">Người này đã từ chối yêu cầu chat. Sau 7 ngày bạn mới gửi yêu cầu lại được.</div>');
+  });
   else return;
   input.value = '';
 }
