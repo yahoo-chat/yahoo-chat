@@ -680,6 +680,8 @@ function veNutMute() {
   btn.textContent = dangTat ? '🔔 Bật TB' : '🔕 Tắt TB';
   const bb = document.getElementById('blockBtn');
   if (bb) { bb.classList.toggle('hidden', !dangChat); bb.textContent = (dangChat && daChan.includes(dangChat)) ? '✅ Bỏ chặn' : '⛔ Chặn'; }
+  const cb = document.getElementById('callBtn');
+  if (cb) cb.classList.toggle('hidden', !dangChat);
   btn.title = dangTat ? 'Bật lại thông báo cuộc chat này' : 'Tắt thông báo cuộc chat này';
 }
 function tatBatThongBaoToanBo() {
