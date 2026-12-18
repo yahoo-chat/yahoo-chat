@@ -1042,6 +1042,7 @@ function hopVideo() {
     <div>
       <button id="nutNghe" onclick="ngheMay()" style="display:none;background:#2e9e4f;color:#fff;border:0;border-radius:24px;padding:12px 26px;font-size:16px;font-weight:bold;cursor:pointer;margin-right:10px">📹 Nghe máy</button>
       <button onclick="doiCamera()" style="background:#555;color:#fff;border:0;border-radius:24px;padding:12px 22px;font-size:16px;font-weight:bold;cursor:pointer;margin-right:10px">🔄 Đổi cam</button>
+      <button id="nutLoa" onclick="batTatLoaNgoai()" style="background:#555;color:#fff;border:0;border-radius:24px;padding:12px 22px;font-size:16px;font-weight:bold;cursor:pointer;margin-right:10px">🔈 Loa trong</button>
       <button onclick="ketThucGoi(true)" style="background:#e33;color:#fff;border:0;border-radius:24px;padding:12px 26px;font-size:16px;font-weight:bold;cursor:pointer">📴 Kết thúc</button>
     </div>`;
   document.body.appendChild(hop);
@@ -1062,7 +1063,11 @@ function taoKetNoi(doiPhuong) {
   pc = new RTCPeerConnection(CAU_HINH_ICE);
   const pcNay = pc;
   luongCuaToi.getTracks().forEach(t => pc.addTrack(t, luongCuaToi));
-  pc.ontrack = (e) => { document.getElementById('videoBan').srcObject = e.streams[0]; };
+  pc.ontrack = (e) => {
+    const vb = document.getElementById('videoBan');
+    vb.srcObject = e.streams[0];
+    vb.volume = loaNgoai ? 1 : 0.35;
+  };
   pc.onconnectionstatechange = () => {
     if (pc !== pcNay || !dangGoiVoi) return;
     if (pcNay.connectionState === 'connected') { clearTimeout(timerMatKetNoi); timerMatKetNoi = null; return; }
@@ -1134,6 +1139,9 @@ function ketThucGoi(baoBenKia) {
   if (luongCuaToi) { luongCuaToi.getTracks().forEach(t => t.stop()); luongCuaToi = null; }
   dangGoiVoi = null; choTraLoi = null; hangIce = []; camTruoc = true;
   tatChuongDen(); tatTiengTut();
+  loaNgoai = false;
+  const nutLoa = document.getElementById('nutLoa');
+  if (nutLoa) nutLoa.textContent = '🔈 Loa trong';
   const vb = document.getElementById('videoBan'); if (vb) vb.srcObject = null;
   const vt = document.getElementById('videoToi'); if (vt) vt.srcObject = null;
   const nut = document.getElementById('nutNghe'); if (nut) nut.style.display = 'none';
@@ -1160,6 +1168,29 @@ async function doiCamera() {
     document.getElementById('videoToi').srcObject = luongCuaToi;
   } catch (e) { camTruoc = !camTruoc; alert('Không đổi được camera trên thiết bị này.'); }
 }
+
+let loaNgoai = false; // mac dinh nghe bang loa trong
+async function batTatLoaNgoai() {
+  loaNgoai = !loaNgoai;
+  const vb = document.getElementById('videoBan');
+  const nut = document.getElementById('nutLoa');
+  if (nut) nut.textContent = loaNgoai ? '🔊 Loa ngoài' : '🔈 Loa trong';
+  if (vb) {
+    vb.volume = loaNgoai ? 1 : 0.35;
+    // May tinh Chrome: chon thiet bi phat am thanh neu trinh duyet ho tro
+    if (vb.setSinkId && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      try {
+        const ds = await navigator.mediaDevices.enumerateDevices();
+        const loa = ds.filter(d => d.kind === 'audiooutput');
+        const dich = loaNgoai
+          ? (loa.find(d => /speaker|loa/i.test(d.label)) || loa[0])
+          : (loa.find(d => /earpiece|receiver|headphone|tai nghe/i.test(d.label)) || loa[0]);
+        if (dich) await vb.setSinkId(dich.deviceId);
+      } catch (e) {}
+    }
+  }
+}
+
 window.addEventListener('beforeunload', () => {
   if (dangGoiVoi) socket.emit('call-signal', { to: dangGoiVoi, data: { type: 'end' } });
 });
