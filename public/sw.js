@@ -5,7 +5,7 @@ self.addEventListener('fetch', () => {});
 self.addEventListener('push', (e) => {
   let data = { title: 'Yahoo Chat', body: 'Bạn có tin nhắn mới' };
   try { data = e.data.json(); } catch (err) {}
-  e.waitUntil(self.registration.showNotification(data.title, {
+  const hien = () => self.registration.showNotification(data.title, {
     body: data.body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
@@ -13,7 +13,12 @@ self.addEventListener('push', (e) => {
     requireInteraction: !!data.call,
     tag: data.call ? 'cuoc-goi-den' : undefined,
     renotify: !!data.call
-  }));
+  });
+  e.waitUntil(data.callEnd
+    ? self.registration.getNotifications({ tag: 'cuoc-goi-den' })
+        .then(ds => { ds.forEach(n => n.close()); return hien(); })
+        .catch(() => hien())
+    : hien());
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

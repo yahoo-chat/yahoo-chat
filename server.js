@@ -55,8 +55,11 @@ function saveDb() {
   saveTimer = setTimeout(() => {
     if (mongoCol) {
       const { _id, ...data } = db;
+      const kichThuoc = JSON.stringify(data).length;
+      if (kichThuoc > 12 * 1024 * 1024)
+        console.log('CANH BAO: du lieu da ' + Math.round(kichThuoc / 1048576) + 'MB, gan tran 16MB cua MongoDB - can tach bang du lieu/anh ra kho rieng');
       mongoCol.replaceOne({ _id: 'yahoo-chat' }, { _id: 'yahoo-chat', data }, { upsert: true })
-        .catch(e => console.log('Loi luu MongoDB:', e.message));
+        .catch(e => console.log('LOI LUU MONGODB - du lieu moi co the khong duoc luu:', e.message));
     } else {
       try { fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2)); } catch (e) {}
     }
@@ -123,7 +126,7 @@ function avatarHopLe(a) {
 const webpush = require('web-push');
 if (!db.vapid) { db.vapid = webpush.generateVAPIDKeys(); saveDb(); }
 webpush.setVapidDetails('mailto:admin@vietbaohiem.life', db.vapid.publicKey, db.vapid.privateKey);
-function guiPush(nick, title, body, tuNguoi, tuPhong, laCuocGoi) {
+function guiPush(nick, title, body, tuNguoi, tuPhong, laCuocGoi, dongThongBaoGoi) {
   const mute = db.mutes[nick];
   if (mute) {
     if (mute.all) return;
@@ -133,7 +136,7 @@ function guiPush(nick, title, body, tuNguoi, tuPhong, laCuocGoi) {
   const subs = db.pushSubs[nick] || [];
   subs.forEach(sub => {
     // TTL 1 ngay + urgency high: may tat/offline lau van nhan duoc khi mo lai
-    webpush.sendNotification(sub, JSON.stringify({ title, body, call: !!laCuocGoi }), { TTL: laCuocGoi ? 60 : 86400, urgency: 'high' }).catch(err => {
+    webpush.sendNotification(sub, JSON.stringify({ title, body, call: !!laCuocGoi, callEnd: !!dongThongBaoGoi }), { TTL: laCuocGoi ? 60 : 86400, urgency: 'high' }).catch(err => {
       // 400/401/403: dang ky cu khong con khop khoa bao mat cua may chu -> bo
       if ([400, 401, 403, 404, 410].includes(err.statusCode)) {
         db.pushSubs[nick] = (db.pushSubs[nick] || []).filter(x => x.endpoint !== sub.endpoint);
@@ -152,7 +155,7 @@ function danhSachBanBe() {
     online: dangOnline.has(nick),
     status: db.users[nick].status || '',
     avatar: db.users[nick].avatar || '😀',
-    profile: db.users[nick].profile || {}
+    profile: { job: (db.users[nick].profile || {}).job || '', area: (db.users[nick].profile || {}).area || '' }
   })).sort((a, b) => (b.online - a.online) || a.nick.localeCompare(b.nick));
 }
 function phatDanhSach() { io.emit('buddy-list', danhSachBanBe()); }
@@ -173,7 +176,7 @@ function phatThanhVien(room) {
     nick,
     avatar: db.users[nick] ? db.users[nick].avatar : '😀',
     status: db.users[nick] ? db.users[nick].status : '',
-    profile: db.users[nick] ? (db.users[nick].profile || {}) : {},
+    profile: db.users[nick] ? { job: (db.users[nick].profile || {}).job || '', area: (db.users[nick].profile || {}).area || '' } : {},
     manager: db.roomManagers[room] === nick
   }));
   io.to('room:' + room).emit('room-members', { room, members });
@@ -183,6 +186,7 @@ function dangOnline(nick) {
   const room = io.sockets.adapter.rooms.get('user:' + nick);
   return !!(room && room.size > 0);
 }
+const thuDangNhap = new Map(); // chong do mat khau
 // Nhat ky cuoc goi: ghi vao lich su chat rieng cua hai ben
 const cuocGoiCho = {};
 function ketThucCuocGoi(khoa, ketQua) {
@@ -190,6 +194,7 @@ function ketThucCuocGoi(khoa, ketQua) {
   if (!c) return;
   delete cuocGoiCho[khoa];
   clearTimeout(c.timer);
+  if (c.timerNhac) clearInterval(c.timerNhac);
   const bieuTuong = c.kind === 'audio' ? '📞' : '📹';
   const tenLoai = c.kind === 'audio' ? 'Cuộc gọi' : 'Cuộc gọi video';
   let text;
@@ -208,7 +213,7 @@ function ketThucCuocGoi(khoa, ketQua) {
   if (ketQua === 'missed') {
     io.to('user:' + c.from).emit('call-signal', { from: c.to, data: { type: 'end' } });
     io.to('user:' + c.to).emit('call-signal', { from: c.from, data: { type: 'end' } });
-    guiPush(c.to, 'Yahoo Chat', `${tenLoai} nhỡ từ ${c.from}`, c.from, null);
+    guiPush(c.to, 'Yahoo Chat', `${tenLoai} nhỡ từ ${c.from}`, c.from, null, false, true);
   }
 }
 
@@ -223,14 +228,26 @@ io.on('connection', (socket) => {
   }
 
   socket.on('login', ({ nick, password }, cb) => {
+    const khoaThu = (socket.handshake.address || '') + '|' + (nick || '');
+    const lanThu = thuDangNhap.get(khoaThu);
+    if (lanThu && lanThu.chanDen > Date.now())
+      return cb({ ok: false, error: 'Đăng nhập sai quá nhiều lần. Chờ vài phút rồi thử lại.' });
     nick = (nick || '').trim().slice(0, 30);
     if (!nick || !password) return cb({ ok: false, error: 'Nhập đủ nick và mật khẩu' });
     if (!NICK_HOP_LE.test(nick)) return cb({ ok: false, error: 'Nick chỉ gồm chữ, số và dấu _ . - (không dấu cách, không ký tự đặc biệt)' });
     if (db.banned.includes(nick)) return cb({ ok: false, error: 'Tài khoản này đã bị quản trị viên khóa' });
     if (db.users[nick]) {
-      if (db.users[nick].passHash !== hash(password))
+      if (db.users[nick].passHash !== hash(password)) {
+        const t = thuDangNhap.get(khoaThu) || { sai: 0, chanDen: 0 };
+        t.sai += 1;
+        if (t.sai >= 8) { t.chanDen = Date.now() + 5 * 60 * 1000; t.sai = 0; }
+        thuDangNhap.set(khoaThu, t);
         return cb({ ok: false, error: 'Sai mật khẩu cho nick này' });
+      }
+      thuDangNhap.delete(khoaThu);
     } else {
+      if (String(password).length < 6)
+        return cb({ ok: false, error: 'Nick mới cần mật khẩu từ 6 ký tự trở lên' });
       db.users[nick] = { passHash: hash(password), status: '', avatar: '😀' };
       saveDb();
     }
@@ -251,6 +268,15 @@ io.on('connection', (socket) => {
       .map(([k]) => k.split('|').find(n => n !== nick));
     socket.emit('chat-requests', yeuCauCho);
     socket.broadcast.emit('system', `${nick} vừa đăng nhập`);
+    // Dang co cuoc goi reo toi nick nay (luc goi ho offline, gio mo app tu thong bao):
+    // gui lai offer + ICE da luu, khong thi ho mo app cung khong thay cuoc goi nao
+    Object.values(cuocGoiCho).forEach(c => {
+      if (c.to === nick && !c.answered && c.offer && dangOnline(c.from)) {
+        socket.emit('call-signal', { from: c.from, data: c.offer });
+        (c.ice || []).forEach(candidate => socket.emit('call-signal', { from: c.from, data: { type: 'ice', candidate } }));
+        io.to('user:' + c.from).emit('call-status', { to: nick, online: true });
+      }
+    });
   });
 
   socket.on('chat', ({ to, text, image }, ack) => {
@@ -293,6 +319,24 @@ io.on('connection', (socket) => {
     socket.emit('chat', msg); // hien lai cho chinh minh
   });
 
+  // Trang thai "dang nhap..." - chi chuyen khi da duoc dong y chat (chong lam phien)
+  let lucTypingCuoi = 0;
+  socket.on('typing', ({ to, room } = {}) => {
+    if (!myNick || Date.now() - lucTypingCuoi < 1500) return;
+    lucTypingCuoi = Date.now();
+    if (room) {
+      if (!rooms.has(room) || !rooms.get(room).has(myNick)) return;
+      socket.to('room:' + room).emit('typing', { from: myNick, room });
+      return;
+    }
+    if (!to || to === myNick || !db.users[to]) return;
+    const khoa = khoaCap(myNick, to);
+    const quyen = db.chatPerms[khoa];
+    if (typeof quyen === 'string' && quyen.startsWith('blocked:')) return;
+    if (!ADMIN_NICKS.includes(myNick) && quyen !== 'ok' && !(!quyen && (db.history[khoa] || []).length)) return;
+    io.to('user:' + to).emit('typing', { from: myNick });
+  });
+
   socket.on('chat-respond', ({ from, dongY }) => {
     if (!myNick || !from || !db.users[from]) return;
     const khoa = khoaCap(myNick, from);
@@ -321,17 +365,34 @@ io.on('connection', (socket) => {
     if (to !== myNick && !ADMIN_NICKS.includes(myNick)) {
       const quyen = db.chatPerms[khoaCap(myNick, to)];
       const daTungChat = (db.history[khoaCap(myNick, to)] || []).length > 0;
-      if (quyen !== 'ok' && !daTungChat) return;
+      // Tin hieu tra loi trong cuoc goi dang dien ra (nghe may/ICE/ket thuc) luon
+      // duoc qua: quan tri goi cho nguoi chua tung chat thi nguoi do van nghe may duoc
+      const dangTrongCuocGoi = !!cuocGoiCho[khoaCap(myNick, to)] && data.type !== 'offer';
+      if (quyen !== 'ok' && !daTungChat && !dangTrongCuocGoi) return;
     }
     const khoa = khoaCap(myNick, to);
     if (data.type === 'offer') {
+      const cu = cuocGoiCho[khoa];
+      if (cu && cu.timerNhac) clearInterval(cu.timerNhac);
+      const noiDungGoi = myNick + (data.kind === 'audio' ? ' đang gọi cho bạn' : ' đang gọi video cho bạn');
       cuocGoiCho[khoa] = { from: myNick, to, kind: data.kind === 'audio' ? 'audio' : 'video', at: Date.now(), answered: false,
-        timer: setTimeout(() => ketThucCuocGoi(khoa, 'missed'), 45000) };
-      guiPush(to, '📞 Cuộc gọi đến', myNick + (data.kind === 'audio' ? ' đang gọi cho bạn' : ' đang gọi video cho bạn'), myNick, null, true);
+        offer: data, ice: [],
+        timer: setTimeout(() => ketThucCuocGoi(khoa, 'missed'), 45000),
+        // Ben kia chua mo app thi cu 12 giay gui lai thong bao cuoc goi (rung + keu lai)
+        // cho toi khi nghe may/ket thuc, thay vi keu 1 lan roi im tren man hinh khoa
+        timerNhac: setInterval(() => {
+          const c = cuocGoiCho[khoa];
+          if (!c || c.answered) return;
+          if (!dangOnline(to)) guiPush(to, '📞 Cuộc gọi đến', noiDungGoi, myNick, null, true);
+        }, 12000) };
+      guiPush(to, '📞 Cuộc gọi đến', noiDungGoi, myNick, null, true);
       socket.emit('call-status', { to, online: dangOnline(to) });
+    } else if (data.type === 'ice') {
+      const c = cuocGoiCho[khoa];
+      if (c && c.from === myNick && !c.answered && c.ice.length < 50) c.ice.push(data.candidate);
     } else if (data.type === 'answer') {
       const c = cuocGoiCho[khoa];
-      if (c) { c.answered = true; c.answeredAt = Date.now(); clearTimeout(c.timer); }
+      if (c) { c.answered = true; c.answeredAt = Date.now(); clearTimeout(c.timer); if (c.timerNhac) clearInterval(c.timerNhac); }
     } else if (data.type === 'busy') {
       ketThucCuocGoi(khoa, 'rejected');
     } else if (data.type === 'end') {
@@ -339,6 +400,13 @@ io.on('connection', (socket) => {
       if (c) ketThucCuocGoi(khoa, c.answered ? 'ended' : (myNick === c.to ? 'rejected' : 'missed'));
     }
     io.to('user:' + to).emit('call-signal', { from: myNick, data });
+  });
+
+  // Xem ho so day du (gom so dien thoai) chi khi bam xem tung nguoi,
+  // khong phat kem danh sach ban be cho tat ca
+  socket.on('get-profile', ({ nick }, cb) => {
+    if (!myNick || !nick || !db.users[nick] || !cb) return;
+    cb({ ok: true, profile: db.users[nick].profile || {} });
   });
 
   socket.on('buzz', ({ to }) => {
@@ -390,8 +458,14 @@ io.on('connection', (socket) => {
     const sub = payload && payload.sub ? payload.sub : payload;
     const guiThu = !!(payload && payload.test);
     if (!myNick || !sub || typeof sub.endpoint !== 'string') return;
+    if (!sub.endpoint.startsWith('https://') || sub.endpoint.length > 500) return;
+    if (!sub.keys || typeof sub.keys.p256dh !== 'string' || typeof sub.keys.auth !== 'string') return;
     const list = db.pushSubs[myNick] = db.pushSubs[myNick] || [];
-    if (!list.some(x => x.endpoint === sub.endpoint)) { list.push(sub); saveDb(); }
+    if (!list.some(x => x.endpoint === sub.endpoint)) {
+      list.push({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
+      while (list.length > 5) list.shift();
+      saveDb();
+    }
     // Chi gui thong bao thu khi nguoi dung bam nut Bat thong bao,
     // khong gui moi lan dang nhap (se thanh spam)
     if (guiThu) guiPush(myNick, 'Yahoo Chat', 'Thông báo đã bật thành công! Có tin nhắn mới bạn sẽ nhận được như thế này.');
@@ -551,6 +625,7 @@ io.on('connection', (socket) => {
 
   socket.on('room-buzz', ({ room }) => {
     if (!myNick || !rooms.has(room) || quaNhanh()) return;
+    if (!rooms.get(room).has(myNick)) return;
     socket.to('room:' + room).emit('room-buzz', { room, from: myNick });
   });
 
@@ -578,6 +653,20 @@ io.on('connection', (socket) => {
     io.to('user:' + nick).emit('banned');
     io.in('user:' + nick).disconnectSockets(true);
     phatDanhSach(); phatDanhSachPhong();
+  });
+
+  // Quan tri dat lai mat khau cho nguoi quen mat khau (khong con mat nick)
+  socket.on('admin-reset-pass', ({ nick, newPass } = {}, cb) => {
+    if (!ADMIN_NICKS.includes(myNick) || typeof cb !== 'function') return;
+    if (!nick || !db.users[nick]) return cb({ ok: false, error: 'Không có nick này trong hệ thống' });
+    if (ADMIN_NICKS.includes(nick)) return cb({ ok: false, error: 'Không đặt lại mật khẩu cho nick quản trị' });
+    if (typeof newPass !== 'string' || newPass.length < 6) return cb({ ok: false, error: 'Mật khẩu mới cần từ 6 ký tự' });
+    db.users[nick].passHash = hash(newPass);
+    for (const k of [...thuDangNhap.keys()]) if (k.endsWith('|' + nick)) thuDangNhap.delete(k);
+    saveDb();
+    io.to('user:' + nick).emit('system', 'Quản trị viên đã đặt lại mật khẩu cho bạn. Hãy đăng nhập lại bằng mật khẩu mới.');
+    io.in('user:' + nick).disconnectSockets(true);
+    cb({ ok: true });
   });
 
   socket.on('unban-user', ({ nick }) => {
@@ -740,6 +829,16 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     if (myNick) {
       online.delete(socket.id);
+      // Nguoi goi thoat han trong luc dang reo (chua nghe may): dung chuong ben kia,
+      // ghi cuoc goi nho, thay vi de ben kia reo het 45 giay
+      if (![...online.values()].includes(myNick)) {
+        Object.entries(cuocGoiCho).forEach(([khoa, c]) => {
+          if (c.from === myNick && !c.answered) {
+            io.to('user:' + c.to).emit('call-signal', { from: myNick, data: { type: 'end' } });
+            ketThucCuocGoi(khoa, 'missed');
+          }
+        });
+      }
       // Dang nhap ca dien thoai lan may tinh: dong mot noi thi noi kia van online trong phong
       if ([...online.values()].includes(myNick)) { phatDanhSach(); return; }
       rooms.forEach((members, name) => {
