@@ -2062,6 +2062,14 @@ socket.on('game-draw-offer', ({ from }) => {
 socket.on('game-draw-declined', ({ from }) => {
   themTin(from, '<div class="msg sys">🤝 ' + esc(from) + ' không đồng ý hòa, chơi tiếp!</div>');
 });
+socket.on('game-cancel-offer', ({ from }) => {
+  beep(784);
+  themTin(from, '<div class="msg sys">🚫 ' + esc(from) + ' muốn hủy ván đấu (không tính tỷ số). Mở bàn game để đồng ý hủy hoặc chơi tiếp.</div>');
+  veTrangThaiGame();
+});
+socket.on('game-cancel-declined', ({ from }) => {
+  themTin(from, '<div class="msg sys">🚫 ' + esc(from) + ' không đồng ý hủy ván, chơi tiếp!</div>');
+});
 socket.on('game-rematch-request', ({ from, type }) => {
   beep(988);
   themTin(from, '<div class="msg sys">🔁 ' + esc(from) + ' muốn chơi lại ' + TEN_GAME_CLI[type] + '. Mở bàn game và bấm Chơi lại để bắt đầu ván mới.</div>');
@@ -2076,7 +2084,16 @@ socket.on('game-opponent-online', ({ nick }) => {
   veTrangThaiGame();
 });
 
+let gameTuHuyDeadline = 0;
+setInterval(() => {
+  const el = document.getElementById('gameDemNguoc');
+  if (!el) return;
+  const conLai = gameTuHuyDeadline - Date.now();
+  el.textContent = (gameState && !gameState.over && conLai > 0 && conLai <= 15000)
+    ? '⚠️ Còn ' + Math.ceil(conLai / 1000) + ' giây nữa ván tự hủy, đi nước ngay nhé!' : '';
+}, 500);
 socket.on('game-state', (st) => {
+  gameTuHuyDeadline = (!st.over && st.tuHuyConLai) ? Date.now() + st.tuHuyConLai : 0;
   const doiThu = Object.values(st.players).find(n => n !== me);
   if (st.type === 'pool' && poolAnim.running && st.pool.lastShot && st.pool.lastShot.by === me) {
     gameState = st; gameDoiThu = doiThu; // hoat hinh xong se ve trang thai cuoi + beep
@@ -2102,6 +2119,15 @@ socket.on('game-state', (st) => {
   if (dangChoMoiGame && dangChoMoiGame.to === doiThu) {
     dangChoMoiGame = null;
     document.getElementById('gameInviteBox').classList.add('hidden');
+  }
+  if (st.cancelled && !st.khoiPhuc) {
+    const loiHuy = st.reason === 'idle-cancel'
+      ? '⏱️ Ván đấu tự hủy do không ai thao tác trong 60 giây. Không tính tỷ số, bấm 🎮 Mời chơi để đấu ván mới nhé!'
+      : '🚫 Ván đấu đã bị hủy' + (st.cancelledBy ? ' bởi ' + st.cancelledBy : '') + '. Không tính tỷ số, bấm 🎮 Mời chơi để đấu ván mới nhé!';
+    themTin(doiThu, '<div class="msg sys">' + esc(loiHuy) + '</div>');
+    dongBanGame();
+    beep(392);
+    return;
   }
   const khoiPhucCu = st.khoiPhuc && st.over && !(st.rematchBy && st.rematchBy !== me);
   if (khoiPhucCu) { /* van cu luc login lai: giu trang thai, khong tu bat ban */ }
@@ -2160,7 +2186,8 @@ function veTrangThaiGame(ghiDe) {
     : (st.pool.groups[ben] === 'solid' ? 'bi trơn 1–7' : st.pool.groups[ben] === 'stripe' ? 'bi sọc 9–15' : 'chưa chia nhóm');
   if (st.over) {
     let txt;
-    if (st.draw) txt = '<span class="thang">🤝 Hòa!</span>';
+    if (st.cancelled) txt = '<span class="thua">🚫 Ván đấu đã bị hủy (không tính tỷ số)</span>';
+    else if (st.draw) txt = '<span class="thang">🤝 Hòa!</span>';
     else if (st.winner === me) txt = '<span class="thang">🏆 Bạn thắng!</span>';
     else txt = '<span class="thua">😢 ' + esc(st.winner) + ' thắng</span>';
     const lyDo = { five: 'đủ 5 quân liên tiếp', checkmate: 'chiếu hết', stalemate: 'hết nước đi hợp lệ',
@@ -2170,6 +2197,10 @@ function veTrangThaiGame(ghiDe) {
     el.innerHTML = txt + (lyDo ? '<br><small>(' + lyDo + ')</small>' : '')
       + (st.rematchBy && st.rematchBy !== me ? '<br>🔁 ' + esc(st.rematchBy) + ' muốn chơi lại — bấm Chơi lại!' : '')
       + (st.rematchBy === me ? '<br>⏳ Đang chờ đối thủ đồng ý chơi lại...' : '');
+  } else if (st.cancelOfferBy && st.cancelOfferBy !== me) {
+    el.innerHTML = '🚫 ' + esc(st.cancelOfferBy) + ' muốn hủy ván đấu (không tính tỷ số). '
+      + '<button onclick="dongYHuyVanGame()" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:5px 12px;font-weight:bold;cursor:pointer">Đồng ý hủy</button> '
+      + '<button onclick="tuChoiHuyVanGame()" style="background:#eee;border:0;border-radius:6px;padding:5px 12px;font-weight:bold;cursor:pointer">Chơi tiếp</button>';
   } else if (st.drawOfferBy && st.drawOfferBy !== me) {
     el.innerHTML = '🤝 ' + esc(st.drawOfferBy) + ' xin hòa. '
       + '<button onclick="xinHoaGame()" style="background:#2e9e4f;color:#fff;border:0;border-radius:6px;padding:5px 12px;font-weight:bold;cursor:pointer">Đồng ý hòa</button> '
@@ -2181,10 +2212,14 @@ function veTrangThaiGame(ghiDe) {
       + (st.type === 'pool' && st.pool.msg ? '<br><small>' + esc(st.pool.msg) + '</small>' : '')
       + (st.type === 'pool' && st.turnNick === me && (st.pool.ballInHand || st.pool.balls[0].pocketed)
           ? '<br><small>🎱 Bạn được đặt bi trắng tùy ý.</small>' : '')
-      + (st.drawOfferBy === me ? '<br><small>Đã gửi lời xin hòa, chờ đối thủ...</small>' : '');
+      + (st.drawOfferBy === me ? '<br><small>Đã gửi lời xin hòa, chờ đối thủ...</small>' : '')
+      + (st.cancelOfferBy === me ? '<br><small>Đã gửi yêu cầu hủy ván, chờ đối thủ đồng ý...</small>' : '')
+      + '<br><small>⏱️ 60 giây không ai đi nước, ván tự hủy không tính tỷ số. <span id="gameDemNguoc" style="color:#e33;font-weight:bold"></span>'
+      + (st.huyTuDo ? ' Đang ở đầu ván: bấm Hủy ván là hủy ngay, không cần đối thủ đồng ý.' : '') + '</small>';
   }
   document.getElementById('gameHoaBtn').classList.toggle('hidden', st.over);
   document.getElementById('gameThuaBtn').classList.toggle('hidden', st.over);
+  document.getElementById('gameHuyBtn').classList.toggle('hidden', st.over);
   document.getElementById('gameLaiBtn').classList.toggle('hidden', !st.over);
 }
 function veBanGame() {
@@ -2505,6 +2540,7 @@ function danhBiA() {
   poolShotDaXem = st.pool.shotId + 1; // cu danh cua minh, khong phat lai khi may chu tra ve
   beep(660);
   poolChayHoatHinh(st.pool.balls, angle, power, cuePos, () => {
+    if (gameState && gameState.cancelled) { dongBanGame(); return; }
     if (gameState && gameState.over && !gameBanDangMo) moBanGame(); else veBanGame();
     if (gameState && gameState.over) beep(gameState.winner === me ? 1318 : 392);
     else if (gameState && gameState.turnNick === me) beep(784);
@@ -2528,6 +2564,23 @@ function xinHoaGame() {
   socket.emit('game-draw-offer', { to: gameDoiThu });
 }
 function tuChoiHoaGame() { socket.emit('game-draw-decline', { to: gameDoiThu }); }
+function huyVanGame() {
+  if (!gameState || gameState.over) return;
+  const loi = gameState.huyTuDo
+    ? 'Hủy ván đấu này? Ván đang ở đầu (chưa đi quá 1 nước trong 60 giây đầu) nên hủy ngay được, không cần đối thủ đồng ý và không tính tỷ số.'
+    : 'Gửi yêu cầu hủy ván đấu cho đối thủ? Đối thủ đồng ý thì ván hủy và không tính tỷ số, từ chối thì chơi tiếp.';
+  if (!confirm(loi)) return;
+  socket.emit('game-cancel-request', { to: gameDoiThu }, (res) => {
+    if (res && !res.ok) alert(res.error || 'Không hủy được ván đấu');
+    else if (res && res.pending) veTrangThaiGame('⏳ Đã gửi yêu cầu hủy ván, chờ đối thủ đồng ý...');
+  });
+}
+function dongYHuyVanGame() {
+  socket.emit('game-cancel-request', { to: gameDoiThu }, (res) => {
+    if (res && !res.ok) alert(res.error || 'Không hủy được ván đấu');
+  });
+}
+function tuChoiHuyVanGame() { socket.emit('game-cancel-decline', { to: gameDoiThu }); }
 function choiLaiGame() {
   socket.emit('game-rematch', { to: gameDoiThu }, (res) => {
     if (res && !res.ok) alert(res.error || 'Không chơi lại được');
@@ -2603,6 +2656,7 @@ function choiLaiGame() {
     <div id="gameNut">
       <button id="gameHoaBtn" style="background:#f5a623;color:#fff" onclick="xinHoaGame()">🤝 Xin hòa</button>
       <button id="gameThuaBtn" style="background:#e33;color:#fff" onclick="xinThuaGame()">🏳️ Xin thua</button>
+      <button id="gameHuyBtn" style="background:#666;color:#fff" title="Đầu ván (chưa quá 1 nước trong 60 giây đầu): hủy ngay không cần đối thủ đồng ý. Sau đó: gửi yêu cầu, đối thủ đồng ý mới hủy. Hủy ván không tính tỷ số." onclick="huyVanGame()">🚫 Hủy ván đấu</button>
       <button id="gameLaiBtn" class="hidden" style="background:#2e9e4f;color:#fff" onclick="choiLaiGame()">🔁 Chơi lại</button>
       <button style="background:#eee;color:#333" onclick="dongBanGame()">Đóng bàn (vẫn chat tiếp được)</button>
     </div>

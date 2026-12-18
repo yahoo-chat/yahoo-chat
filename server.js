@@ -705,6 +705,33 @@ const vanGame = new Map();    // khoaCap -> trang thai van dang choi/da ket thuc
 const henMatKetNoiGame = new Map(); // nick -> timer cho 30s truoc khi xu thua
 const TEN_GAME = { caro: 'Cờ caro', chess: 'Cờ vua', xiangqi: 'Cờ tướng', pool: 'Bi-a' };
 const BEN_DI_TRUOC = { caro: 'X', chess: 'w', xiangqi: 'r', pool: 'p1' };
+const GAME_IDLE_MS = 60 * 1000; // 60 giay khong ai di nuoc/danh -> tu huy van, khong tinh ty so (chinh tai day neu muon doi)
+const GAME_HUY_TU_DO_MS = 60 * 1000; // 60 giay dau + chua qua 1 nuoc: huy don phuong duoc
+function duocHuyTuDo(g) {
+  return !g.over && ((g.soNuocChung || 0) === 0
+    || ((g.soNuocChung || 0) < 2 && Date.now() - (g.batDauLuc || 0) < GAME_HUY_TU_DO_MS));
+}
+function datHenTuHuyGame(g) {
+  if (g.henTuHuy) clearTimeout(g.henTuHuy);
+  g.henTuHuy = null;
+  if (g.over) return;
+  g.tuHuyLuc = Date.now() + GAME_IDLE_MS;
+  g.henTuHuy = setTimeout(() => {
+    g.henTuHuy = null;
+    if (g.over) return;
+    const [a, b] = Object.values(g.players);
+    if (vanGame.get(khoaCap(a, b)) !== g) return; // van da bi thay the/xoa
+    huyVanGame(g, 'idle-cancel', null);
+  }, GAME_IDLE_MS);
+  if (g.henTuHuy.unref) g.henTuHuy.unref();
+}
+function huyVanGame(g, reason, by) {
+  // Huy van: ket thuc khong thang/thua/hoa, khong ghi ty so, khong thong bao
+  g.over = true; g.cancelled = true; g.winner = null; g.draw = false;
+  g.reason = reason; g.cancelledBy = by || null; g.turnNick = null;
+  g.drawOfferBy = null; g.cancelOfferBy = null;
+  phatTrangThaiGame(g);
+}
 
 // ---------- Ty so thang/hoa/thua + doi dau + thong bao ket qua ----------
 // Luu trong db (MongoDB + sao luu) nen ben qua cap nhat. Chi tinh dung 1 lan
@@ -803,6 +830,11 @@ function trangThaiGame(g) {
   const base = { type: g.type, players: g.players, turnNick: g.turnNick, over: g.over,
                  winner: g.winner, draw: g.draw, reason: g.reason, lastMove: g.lastMove,
                  drawOfferBy: g.drawOfferBy || null, rematchBy: g.rematchBy || null,
+                 cancelled: !!g.cancelled, cancelledBy: g.cancelledBy || null,
+                 cancelOfferBy: g.cancelOfferBy || null,
+                 soNuocChung: g.soNuocChung || 0, huyTuDo: duocHuyTuDo(g),
+                 tuHuyLuc: g.over ? null : (g.tuHuyLuc || null),
+                 tuHuyConLai: g.over || !g.tuHuyLuc ? null : Math.max(0, g.tuHuyLuc - Date.now()),
                  tySo: tySoVanGame(g) };
   if (g.type === 'caro') base.board = g.board;
   else if (g.type === 'chess') {
@@ -819,7 +851,8 @@ function trangThaiGame(g) {
   return base;
 }
 function phatTrangThaiGame(g) {
-  if (g.over) ghiTySoVaThongBao(g); // moi duong ket thuc van deu qua day, tinh ty so dung 1 lan
+  if (g.over && !g.cancelled) ghiTySoVaThongBao(g); // van huy thi khong tinh ty so/thong bao
+  datHenTuHuyGame(g); // con choi thi hen lai tu thao tac nay, ket thuc thi xoa hen
   g.capNhatLuc = Date.now();
   if (g.over && !g.ketThucLuc) g.ketThucLuc = Date.now();
   const st = trangThaiGame(g);
@@ -828,7 +861,9 @@ function phatTrangThaiGame(g) {
 function taoVanGame(type, nickA, nickB) {
   // nickA di truoc (X / quan trang), nickB di sau
   const g = { type, over: false, winner: null, draw: false, reason: null,
-              lastMove: null, drawOfferBy: null, rematchBy: null, turnNick: nickA };
+              lastMove: null, drawOfferBy: null, rematchBy: null, turnNick: nickA,
+              cancelled: false, cancelledBy: null, cancelOfferBy: null,
+              soNuocChung: 0, batDauLuc: Date.now(), lucHuyCuoi: {}, henTuHuy: null, tuHuyLuc: null };
   if (type === 'caro') { g.players = { X: nickA, O: nickB }; g.board = new Array(225).fill(''); g.soNuoc = 0; }
   else if (type === 'chess') { g.players = { w: nickA, b: nickB }; g.chess = coVuaBanDau(); }
   else if (type === 'xiangqi') { g.players = { r: nickA, b: nickB }; g.xiangqi = coTuongBanDau(); }
@@ -1056,7 +1091,9 @@ function dangKyXuLyGame(socket, layNick) {
         if (ket.thang) g.winner = g.players[ket.thang]; else g.draw = true;
       } else g.turnNick = to;
     }
+    g.soNuocChung = (g.soNuocChung || 0) + 1;
     g.drawOfferBy = null; // di nuoc hop le thi loi xin hoa cu het hieu luc
+    g.cancelOfferBy = null; // va ca yeu cau huy van dang cho
     phatTrangThaiGame(g);
     tra(true);
   });
@@ -1093,6 +1130,36 @@ function dangKyXuLyGame(socket, layNick) {
     if (!g || g.over || g.drawOfferBy !== to) return;
     g.drawOfferBy = null;
     io.to('user:' + to).emit('game-draw-declined', { from: me });
+    phatTrangThaiGame(g);
+  });
+
+  socket.on('game-cancel-request', ({ to } = {}, ack) => {
+    const me = layNick();
+    const tra = (ok, error, extra) => { if (typeof ack === 'function') ack({ ok, error, ...(extra || {}) }); };
+    if (!me || !to) return tra(false, 'Yêu cầu hủy ván không hợp lệ');
+    const g = vanGame.get(khoaCap(me, to));
+    if (!g || g.over || !Object.values(g.players).includes(me)) return tra(false, 'Không có ván đang chơi');
+    // Doi thu da xin huy truoc, minh bam Hủy ván / Đồng ý hủy = chap nhan huy
+    if (g.cancelOfferBy === to) { huyVanGame(g, 'cancelled', to); return tra(true, null, { cancelled: true }); }
+    // Chua di nuoc nao, hoac 60 giay dau chua qua 1 nuoc: huy don phuong, khong tinh ty so
+    if (duocHuyTuDo(g)) { huyVanGame(g, 'cancelled', me); return tra(true, null, { cancelled: true }); }
+    if (g.cancelOfferBy === me) return tra(true, null, { pending: true }); // da gui roi, khong bao lai
+    if (Date.now() - ((g.lucHuyCuoi || {})[me] || 0) < 30000)
+      return tra(false, 'Vừa xin hủy ván xong, chờ 30 giây rồi xin lại nhé');
+    g.lucHuyCuoi[me] = Date.now();
+    g.cancelOfferBy = me;
+    io.to('user:' + to).emit('game-cancel-offer', { from: me, type: g.type });
+    phatTrangThaiGame(g);
+    tra(true, null, { pending: true });
+  });
+
+  socket.on('game-cancel-decline', ({ to } = {}) => {
+    const me = layNick();
+    if (!me || !to) return;
+    const g = vanGame.get(khoaCap(me, to));
+    if (!g || g.over || g.cancelOfferBy !== to) return;
+    g.cancelOfferBy = null;
+    io.to('user:' + to).emit('game-cancel-declined', { from: me });
     phatTrangThaiGame(g);
   });
 
@@ -1848,6 +1915,7 @@ io.on('connection', (socket) => {
       }
       rooms.forEach(members => { for (const n of [...members]) if (!coUser(n)) members.delete(n); });
       for (const khoa of [...loiMoiGame.keys()]) huyLoiMoiGame(khoa, true);
+      for (const g of vanGame.values()) if (g.henTuHuy) clearTimeout(g.henTuHuy);
       vanGame.clear();
       for (const t of henMatKetNoiGame.values()) clearTimeout(t);
       henMatKetNoiGame.clear();
