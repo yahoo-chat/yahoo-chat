@@ -1029,15 +1029,16 @@ function hopVideo() {
   if (hop) return hop;
   hop = document.createElement('div');
   hop.id = 'hopVideo';
-  hop.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px';
+  hop.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:14px;box-sizing:border-box';
   hop.innerHTML = `
     <div id="videoTrangThai" style="color:#fff;font-size:18px;font-weight:bold"></div>
     <div style="position:relative;max-width:94vw">
-      <video id="videoBan" autoplay playsinline style="width:min(640px,94vw);border-radius:12px;background:#222"></video>
+      <video id="videoBan" autoplay playsinline style="width:min(640px,94vw);max-height:68vh;object-fit:cover;border-radius:12px;background:#222"></video>
       <video id="videoToi" autoplay playsinline muted style="position:absolute;right:10px;bottom:10px;width:110px;border-radius:8px;border:2px solid #fff;background:#444"></video>
     </div>
     <div>
       <button id="nutNghe" onclick="ngheMay()" style="display:none;background:#2e9e4f;color:#fff;border:0;border-radius:24px;padding:12px 26px;font-size:16px;font-weight:bold;cursor:pointer;margin-right:10px">📹 Nghe máy</button>
+      <button onclick="doiCamera()" style="background:#555;color:#fff;border:0;border-radius:24px;padding:12px 22px;font-size:16px;font-weight:bold;cursor:pointer;margin-right:10px">🔄 Đổi cam</button>
       <button onclick="ketThucGoi(true)" style="background:#e33;color:#fff;border:0;border-radius:24px;padding:12px 26px;font-size:16px;font-weight:bold;cursor:pointer">📴 Kết thúc</button>
     </div>`;
   document.body.appendChild(hop);
@@ -1052,6 +1053,13 @@ function taoKetNoi(doiPhuong) {
   pc = new RTCPeerConnection(CAU_HINH_ICE);
   luongCuaToi.getTracks().forEach(t => pc.addTrack(t, luongCuaToi));
   pc.ontrack = (e) => { document.getElementById('videoBan').srcObject = e.streams[0]; };
+  pc.onconnectionstatechange = () => {
+    if (['disconnected', 'failed', 'closed'].includes(pc.connectionState) && dangGoiVoi) {
+      const ten = dangGoiVoi;
+      ketThucGoi(false);
+      alert('Cuộc gọi với ' + ten + ' đã kết thúc (bên kia đã thoát hoặc mất kết nối).');
+    }
+  };
   pc.onicecandidate = (e) => {
     if (e.candidate) socket.emit('call-signal', { to: doiPhuong, data: { type: 'ice', candidate: e.candidate } });
   };
@@ -1093,6 +1101,30 @@ function ketThucGoi(baoBenKia) {
   const hop = document.getElementById('hopVideo');
   if (hop) hop.style.display = 'none';
 }
+
+let camTruoc = true;
+async function doiCamera() {
+  if (!luongCuaToi) return;
+  camTruoc = !camTruoc;
+  try {
+    const moi = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: camTruoc ? 'user' : 'environment' }, audio: false
+    });
+    const trackMoi = moi.getVideoTracks()[0];
+    const trackCu = luongCuaToi.getVideoTracks()[0];
+    if (pc) {
+      const sender = pc.getSenders().find(sd => sd.track && sd.track.kind === 'video');
+      if (sender) await sender.replaceTrack(trackMoi);
+    }
+    luongCuaToi.removeTrack(trackCu); trackCu.stop();
+    luongCuaToi.addTrack(trackMoi);
+    document.getElementById('videoToi').srcObject = luongCuaToi;
+  } catch (e) { camTruoc = !camTruoc; alert('Không đổi được camera trên thiết bị này.'); }
+}
+window.addEventListener('beforeunload', () => {
+  if (dangGoiVoi) socket.emit('call-signal', { to: dangGoiVoi, data: { type: 'end' } });
+});
+
 socket.on('call-signal', async ({ from, data }) => {
   if (data.type === 'offer') {
     choTraLoi = { from, sdp: data.sdp };
