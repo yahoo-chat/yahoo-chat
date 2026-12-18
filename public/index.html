@@ -150,6 +150,35 @@
               padding:10px 14px; font-size:14px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.2); }
   #inAppBar button { background:#7b0099; color:#fff; border:0; border-radius:6px; padding:7px 14px;
                      font-weight:bold; cursor:pointer; margin-left:8px; }
+.tinThoai{display:inline-flex;align-items:center;gap:8px;background:#f3e8fa;border:1px solid #d9b8ec;border-radius:18px;padding:5px 12px 5px 6px;vertical-align:middle;margin-top:2px}
+.msg.me .tinThoai{background:#e6f4ea;border-color:#a8d8b9}
+.tinThoai .nutPhat{width:34px;height:34px;border-radius:50%;border:0;background:#7b0099;color:#fff;font-size:15px;cursor:pointer;flex:none}
+.tinThoai .thanhThoai{width:110px;height:6px;background:#ddd;border-radius:3px;overflow:hidden;flex:none}
+.tinThoai .thanhThoaiChay{display:block;height:100%;width:0;background:#7b0099}
+.tinThoai .thoaiGiay{font-size:13px;color:#555;min-width:32px}
+.tinThoai.daNghe{opacity:.75}
+#micBtn{background:#fff !important;color:#7b0099 !important;border:1px solid #c9a6dd !important;padding:0 14px !important}
+#ghiAmBox{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:78}
+#ghiAmBox .box{background:#fff;border-radius:16px;padding:22px;width:360px;max-width:94vw;text-align:center}
+#ghiAmBox h3{margin:0 0 6px;color:#7b0099}
+#ghiAmTrangThai{color:#555;font-size:15px;min-height:22px}
+#ghiAmDongHo{font-size:26px;font-weight:bold;color:#7b0099;margin:6px 0}
+#ghiAmSong{display:flex;align-items:center;justify-content:center;gap:3px;height:44px;margin:8px 0}
+#ghiAmSong span{display:block;width:5px;height:6px;background:#b366d9;border-radius:3px;transition:height .09s}
+#ghiAmVanBan{display:none;text-align:left;background:#f7ecfc;border-radius:10px;padding:10px 12px;min-height:52px;font-size:16px;margin:8px 0;word-break:break-word}
+#ghiAmMic{width:92px;height:92px;border-radius:50%;border:0;background:#7b0099;color:#fff;font-size:40px;cursor:pointer;margin:10px 0;box-shadow:0 4px 14px rgba(123,0,153,.4)}
+#ghiAmMic.dangGhi{background:#e33;animation:ghiAmNhip 1s infinite}
+@keyframes ghiAmNhip{0%{box-shadow:0 0 0 0 rgba(227,51,51,.45)}100%{box-shadow:0 0 0 22px rgba(227,51,51,0)}}
+#ghiAmCheDo{display:flex;background:#eee;border-radius:24px;padding:4px;margin:12px 0 4px}
+#ghiAmCheDo button{flex:1;border:0;background:transparent;border-radius:20px;padding:10px 4px;font-size:15px;cursor:pointer;color:#666}
+#ghiAmCheDo button.chon{background:#fff;color:#111;font-weight:bold;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+#ghiAmCheDo button:disabled{opacity:.45;cursor:not-allowed}
+#ghiAmGhiChu{font-size:12px;color:#999;min-height:16px}
+.ghiAmNut{display:flex;gap:8px;margin-top:12px}
+.ghiAmNut button{flex:1;border:0;border-radius:10px;padding:13px;font-size:16px;font-weight:bold;cursor:pointer}
+#ghiAmHuy{background:#eee;color:#333}
+#ghiAmGui{background:#2e9e4f;color:#fff}
+#ghiAmGui:disabled{background:#bbb;cursor:not-allowed}
 .tinBtn{background:none;border:none;cursor:pointer;font-size:12px;opacity:.45;padding:0 2px}.tinBtn:hover{opacity:1}.thuHoi{color:#999}.daSua{color:#999;font-size:11px}
 
   /* ===== Game co caro / co vua ===== */
@@ -289,10 +318,31 @@
       <div id="emos"></div>
       <div id="inputRow">
         <button id="imgBtn" title="Gửi ảnh" onclick="document.getElementById('imgFile').click()">🖼️</button>
+        <button id="micBtn" title="Ghi âm / nói thành văn bản" onclick="moGhiAm()">🎤</button>
         <input type="file" id="imgFile" accept="image/*" multiple class="hidden">
         <input id="msgInput" placeholder="Nhập tin nhắn rồi Enter...">
         <button onclick="guiTin()">Gửi</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<div id="ghiAmBox" class="hidden">
+  <div class="box">
+    <h3>🎤 Tin nhắn thoại</h3>
+    <div id="ghiAmTrangThai">Bấm nút micro để bắt đầu ghi âm</div>
+    <div id="ghiAmDongHo">0:00</div>
+    <div id="ghiAmSong"></div>
+    <div id="ghiAmVanBan"></div>
+    <button id="ghiAmMic" onclick="bamMicGhiAm()" title="Bấm để ghi / dừng">🎤</button>
+    <div id="ghiAmCheDo">
+      <button id="ghiAmCheDoThoai" class="chon" onclick="chonCheDoGhiAm('thoai')">Gửi bản ghi âm</button>
+      <button id="ghiAmCheDoVanBan" onclick="chonCheDoGhiAm('vanban')">Gửi dạng văn bản</button>
+    </div>
+    <div id="ghiAmGhiChu"></div>
+    <div class="ghiAmNut">
+      <button id="ghiAmHuy" onclick="dongGhiAm()">Hủy</button>
+      <button id="ghiAmGui" onclick="guiGhiAm()" disabled>Gửi</button>
     </div>
   </div>
 </div>
@@ -372,6 +422,35 @@ function esc(s) { const d = document.createElement('div'); d.textContent = s; re
 function attrArg(s) { return JSON.stringify(String(s)).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
 const ANH_OK = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
 function anhOk(a) { return typeof a === 'string' && ANH_OK.test(a); }
+const AM_OK = /^data:audio\/(webm|mp4|ogg|mpeg|x-m4a|aac)(;codecs=[A-Za-z0-9._-]+)?;base64,[A-Za-z0-9+/=]+$/;
+function amOk(a) { return typeof a === 'string' && a.length <= 550000 && AM_OK.test(a); }
+function dinhDangGiay(giay) { giay = Math.max(0, Math.round(giay || 0)); return Math.floor(giay / 60) + ':' + String(giay % 60).padStart(2, '0'); }
+function bongBongThoai(msg) {
+  return '<span class="tinThoai"><button class="nutPhat" title="Nghe tin nhắn thoại" onclick="phatTinThoai(this)">▶</button>'
+    + '<span class="thanhThoai"><span class="thanhThoaiChay"></span></span>'
+    + '<span class="thoaiGiay">' + dinhDangGiay(msg.voiceDuration) + '</span>'
+    + '<audio preload="none" src="' + msg.voice + '"></audio></span>';
+}
+let tinThoaiDangPhat = null;
+function phatTinThoai(nut) {
+  const hop = nut.closest('.tinThoai');
+  const audio = hop.querySelector('audio');
+  const thanh = hop.querySelector('.thanhThoaiChay');
+  const nhan = hop.querySelector('.thoaiGiay');
+  if (tinThoaiDangPhat && tinThoaiDangPhat !== audio) tinThoaiDangPhat.pause();
+  if (audio.paused) {
+    tinThoaiDangPhat = audio;
+    hop.classList.add('daNghe');
+    audio.play().catch(() => {});
+    nut.textContent = '⏸';
+  } else { audio.pause(); nut.textContent = '▶'; }
+  audio.ontimeupdate = () => {
+    const tong = audio.duration && isFinite(audio.duration) ? audio.duration : 0;
+    if (tong) { thanh.style.width = (audio.currentTime / tong * 100) + '%'; nhan.textContent = dinhDangGiay(audio.currentTime) + '/' + dinhDangGiay(tong); }
+  };
+  audio.onended = () => { nut.textContent = '▶'; thanh.style.width = '0'; if (tinThoaiDangPhat === audio) tinThoaiDangPhat = null; };
+  audio.onpause = () => { if (!audio.ended) nut.textContent = '▶'; };
+}
 
 function veTieuDeChatRieng(nick) {
   const b = banBe[nick] || {};
@@ -418,7 +497,7 @@ socket.on('chat', (msg) => {
   const doiPhuong = msg.from === me ? msg.to : msg.from;
   const cls = msg.from === me ? 'me' : 'them';
   themTin(doiPhuong, veTinRieng(msg));
-  if (msg.from !== me) { beep(880); thongBaoTinMoi(msg.from, msg.text || 'Đã gửi một ảnh'); }
+  if (msg.from !== me) { beep(880); thongBaoTinMoi(msg.from, msg.voice ? '🎤 Tin nhắn thoại' : (msg.text || 'Đã gửi một ảnh')); }
 });
 
 socket.on('buzz', ({ from }) => {
@@ -567,7 +646,7 @@ function nutTin(msg, room) {
   const thamSo = `${attrArg(msg.id)}, ${room ? attrArg(room) : 'null'}, ${room ? 'null' : attrArg(msg.from === me ? msg.to : msg.from)}`;
   let nut = '';
   if (msg.from === me) {
-    if (!msg.image && Date.now() - msg.time < 30 * 60 * 1000)
+    if (!msg.image && !msg.voice && Date.now() - msg.time < 30 * 60 * 1000)
       nut += ` <button class="tinBtn" title="Sửa tin nhắn" onclick="suaTin(${thamSo}, this)">✏️</button>`;
     nut += ` <button class="tinBtn" title="Thu hồi tin nhắn" onclick="thuHoiTin(${thamSo})">↩️</button>`;
   } else if (isAdmin) {
@@ -580,7 +659,7 @@ function nutTin(msg, room) {
 function noiDungTin(msg) {
   if (msg.recalled)
     return `<i class="thuHoi">${msg.recalledBy === 'admin' ? 'Tin nhắn đã bị quản trị viên xóa' : 'Tin nhắn đã được thu hồi'}</i>`;
-  return `${esc(msg.text || '')}${msg.edited ? ' <span class="daSua">(đã sửa)</span>' : ''}${anhOk(msg.image) ? `<img class="chatimg" src="${msg.image}">` : ''}`;
+  return `${esc(msg.text || '')}${msg.edited ? ' <span class="daSua">(đã sửa)</span>' : ''}${anhOk(msg.image) ? `<img class="chatimg" src="${msg.image}">` : ''}${amOk(msg.voice) ? bongBongThoai(msg) : ''}`;
 }
 function thuHoiTin(id, room, to) {
   if (!confirm('Thu hồi/xóa tin nhắn này? Mọi người sẽ không thấy nội dung nữa.')) return;
@@ -639,7 +718,7 @@ function veTinPhong(msg) {
 }
 socket.on('room-chat', (msg) => {
   themTinPhong(msg.room, veTinPhong(msg));
-  if (msg.from !== me) { beep(880); thongBaoTinMoi(msg.from + ' trong phòng ' + msg.room, msg.text || 'Đã gửi một ảnh'); }
+  if (msg.from !== me) { beep(880); thongBaoTinMoi(msg.from + ' trong phòng ' + msg.room, msg.voice ? '🎤 Tin nhắn thoại' : (msg.text || 'Đã gửi một ảnh')); }
 });
 socket.on('room-members', ({ room, members }) => {
   if (dangPhong !== room) return;
@@ -1125,8 +1204,7 @@ function veTinGhim() {
   if (!pin) { hop.style.display = 'none'; return; }
   const duocBo = isAdmin || (phongInfo[dangPhong] && phongInfo[dangPhong].manager === me);
   hop.style.display = 'block';
-  hop.innerHTML = `📌 <b>Tin ghim</b> — <b>${esc(pin.from)}:</b> ${esc(pin.text || '')}`
-    + (anhOk(pin.image) ? `<br><img class="chatimg" src="${pin.image}" style="max-width:220px">` : '')
+  hop.innerHTML = `📌 <b>Tin ghim</b> — <b>${esc(pin.from)}:</b> ${noiDungTin(pin)}`
     + (duocBo ? ` <button onclick="socket.emit('unpin-msg',{room:${attrArg(dangPhong)}})" style="background:#999;color:#fff;border:0;border-radius:6px;padding:3px 9px;font-weight:bold;cursor:pointer">Bỏ ghim</button>` : '');
 }
 socket.on('room-pin', ({ room, pin }) => { tinGhim[room] = pin; veTinGhim(); });
@@ -1449,6 +1527,211 @@ socket.on('typing', ({ from, room }) => {
 });
 function guiBuzz() { if (dangPhong) socket.emit('room-buzz', { room: dangPhong }); else if (dangChat) socket.emit('buzz', { to: dangChat }); }
 function chenEmo(e) { const i = document.getElementById('msgInput'); i.value += e; i.focus(); }
+// ---------- Ghi am tin nhan thoai + noi thanh van ban ----------
+let ghiAmCheDo = 'thoai'; // 'thoai' | 'vanban'
+let ghiAmDangGhi = false, ghiAmRecorder = null, ghiAmStream = null, ghiAmChunks = [];
+let ghiAmBatDau = 0, ghiAmTimer = null, ghiAmSongTimer = null, ghiAmPhanTich = null;
+let ghiAmBlob = null, ghiAmThoiLuong = 0, ghiAmNhanDang = null, ghiAmVanBanCuoi = '';
+const GHI_AM_TOI_DA = 60; // giay
+function ghiAmHoTroNhanDang() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+function ghiAmHoTroThu() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+function ghiAmDatTrangThai(chu) { document.getElementById('ghiAmTrangThai').textContent = chu; }
+function ghiAmVeSong(muc) {
+  const song = document.getElementById('ghiAmSong');
+  if (!song.children.length) for (let i = 0; i < 18; i++) song.appendChild(document.createElement('span'));
+  [...song.children].forEach((thanh, i) => {
+    const cao = ghiAmDangGhi ? 6 + Math.round(muc * (0.35 + 0.65 * Math.abs(Math.sin(Date.now() / 180 + i)))) : 6;
+    thanh.style.height = Math.min(44, cao) + 'px';
+  });
+}
+function ghiAmCapNhatNut() {
+  document.getElementById('ghiAmCheDoThoai').classList.toggle('chon', ghiAmCheDo === 'thoai');
+  document.getElementById('ghiAmCheDoVanBan').classList.toggle('chon', ghiAmCheDo === 'vanban');
+  const nutVanBan = document.getElementById('ghiAmCheDoVanBan');
+  nutVanBan.disabled = !ghiAmHoTroNhanDang();
+  document.getElementById('ghiAmGhiChu').textContent = ghiAmHoTroNhanDang()
+    ? (ghiAmCheDo === 'vanban' ? 'Nói tiếng Việt, chữ hiện ra để bạn xem/sửa trước khi gửi' : 'Tối đa 60 giây mỗi tin nhắn thoại')
+    : 'Máy/trình duyệt này chưa hỗ trợ nói thành văn bản, bạn gửi bản ghi âm nhé';
+  document.getElementById('ghiAmVanBan').style.display = ghiAmCheDo === 'vanban' ? 'block' : 'none';
+  document.getElementById('ghiAmMic').classList.toggle('dangGhi', ghiAmDangGhi);
+  document.getElementById('ghiAmMic').textContent = ghiAmDangGhi ? '⏹' : '🎤';
+  const gui = document.getElementById('ghiAmGui');
+  gui.disabled = ghiAmDangGhi || (ghiAmCheDo === 'thoai' ? !ghiAmBlob : !ghiAmVanBanCuoi.trim());
+  gui.textContent = ghiAmCheDo === 'vanban' ? 'Đưa vào ô nhắn' : 'Gửi';
+}
+function moGhiAm() {
+  if (!dangChat && !dangPhong) return;
+  if (dangGoiVoi || choTraLoi) return alert('Đang trong cuộc gọi, bạn kết thúc gọi rồi ghi âm nhé.');
+  if (!ghiAmHoTroThu() && !ghiAmHoTroNhanDang())
+    return alert('Trình duyệt này chưa hỗ trợ ghi âm. Bạn thử mở bằng Chrome (Android) hoặc Safari (iPhone) nhé.');
+  ghiAmBlob = null; ghiAmVanBanCuoi = ''; ghiAmThoiLuong = 0;
+  document.getElementById('ghiAmDongHo').textContent = '0:00';
+  document.getElementById('ghiAmVanBan').textContent = '';
+  ghiAmDatTrangThai(ghiAmCheDo === 'vanban' ? 'Bấm nút micro rồi nói tiếng Việt' : 'Bấm nút micro để bắt đầu ghi âm');
+  document.getElementById('ghiAmBox').classList.remove('hidden');
+  ghiAmVeSong(0); ghiAmCapNhatNut();
+}
+function chonCheDoGhiAm(cheDo) {
+  if (ghiAmDangGhi) return;
+  if (cheDo === 'vanban' && !ghiAmHoTroNhanDang()) return;
+  ghiAmCheDo = cheDo;
+  ghiAmDatTrangThai(cheDo === 'vanban' ? 'Bấm nút micro rồi nói tiếng Việt' : 'Bấm nút micro để bắt đầu ghi âm');
+  ghiAmCapNhatNut();
+}
+function ghiAmDungDongHo() {
+  clearInterval(ghiAmTimer); clearInterval(ghiAmSongTimer);
+  ghiAmTimer = ghiAmSongTimer = null; ghiAmVeSong(0);
+}
+function ghiAmGiaiPhongMic() {
+  if (ghiAmStream) { ghiAmStream.getTracks().forEach(t => t.stop()); ghiAmStream = null; }
+  ghiAmPhanTich = null;
+}
+function ghiAmBatDongHo() {
+  ghiAmBatDau = Date.now();
+  ghiAmTimer = setInterval(() => {
+    const giay = (Date.now() - ghiAmBatDau) / 1000;
+    document.getElementById('ghiAmDongHo').textContent = dinhDangGiay(giay);
+    if (giay >= GHI_AM_TOI_DA) bamMicGhiAm(); // tu dung o 60 giay
+  }, 200);
+  ghiAmSongTimer = setInterval(() => {
+    let muc = 14 + Math.random() * 16;
+    if (ghiAmPhanTich) {
+      const duLieu = new Uint8Array(ghiAmPhanTich.frequencyBinCount);
+      ghiAmPhanTich.getByteFrequencyData(duLieu);
+      muc = Math.min(38, duLieu.reduce((a, b) => a + b, 0) / duLieu.length / 2.2);
+    }
+    ghiAmVeSong(muc);
+  }, 100);
+}
+function ghiAmLoiMic(err) {
+  ghiAmDangGhi = false; ghiAmDungDongHo(); ghiAmGiaiPhongMic(); ghiAmCapNhatNut();
+  if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError'))
+    ghiAmDatTrangThai('Chưa được cấp quyền micro. Bấm biểu tượng ổ khóa/thông tin cạnh địa chỉ web, cho phép Micro rồi thử lại nhé.');
+  else if (err && err.name === 'NotFoundError')
+    ghiAmDatTrangThai('Không tìm thấy micro trên máy này.');
+  else ghiAmDatTrangThai('Không ghi âm được, bạn thử lại nhé.');
+}
+async function ghiAmBatDauThoai() {
+  if (!ghiAmHoTroThu()) return ghiAmDatTrangThai('Trình duyệt này chưa hỗ trợ ghi âm, bạn thử Chrome/Safari nhé.');
+  try {
+    ghiAmStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) { return ghiAmLoiMic(e); }
+  const loaiChon = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg']
+    .find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } });
+  try {
+    ghiAmRecorder = new MediaRecorder(ghiAmStream, Object.assign({ audioBitsPerSecond: 32000 }, loaiChon ? { mimeType: loaiChon } : {}));
+  } catch (e) { ghiAmRecorder = new MediaRecorder(ghiAmStream); }
+  ghiAmChunks = []; ghiAmBlob = null;
+  ghiAmRecorder.ondataavailable = (e) => { if (e.data && e.data.size) ghiAmChunks.push(e.data); };
+  ghiAmRecorder.onstop = () => {
+    ghiAmThoiLuong = Math.max(0.3, (Date.now() - ghiAmBatDau) / 1000);
+    ghiAmBlob = new Blob(ghiAmChunks, { type: ghiAmRecorder.mimeType || 'audio/webm' });
+    ghiAmGiaiPhongMic();
+    ghiAmDatTrangThai('Ghi xong ' + dinhDangGiay(ghiAmThoiLuong) + '. Bấm Gửi, hoặc bấm micro để ghi lại.');
+    ghiAmCapNhatNut();
+  };
+  try { // song am that theo giong noi neu trinh duyet ho tro
+    moKhoaAmThanh();
+    const nguon = ctxAmThanh.createMediaStreamSource(ghiAmStream);
+    ghiAmPhanTich = ctxAmThanh.createAnalyser(); ghiAmPhanTich.fftSize = 256;
+    nguon.connect(ghiAmPhanTich);
+  } catch (e) { ghiAmPhanTich = null; }
+  ghiAmDangGhi = true;
+  ghiAmRecorder.start(250);
+  ghiAmBatDongHo();
+  ghiAmDatTrangThai('Đang ghi... bấm nút đỏ để dừng');
+  ghiAmCapNhatNut();
+}
+function ghiAmBatDauVanBan() {
+  const NhanDang = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!NhanDang) return ghiAmDatTrangThai('Máy/trình duyệt này chưa hỗ trợ nói thành văn bản.');
+  ghiAmNhanDang = new NhanDang();
+  ghiAmNhanDang.lang = 'vi-VN';
+  ghiAmNhanDang.continuous = true;
+  ghiAmNhanDang.interimResults = true;
+  ghiAmVanBanCuoi = '';
+  document.getElementById('ghiAmVanBan').textContent = '';
+  ghiAmNhanDang.onresult = (e) => {
+    let tamThoi = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) ghiAmVanBanCuoi += e.results[i][0].transcript;
+      else tamThoi += e.results[i][0].transcript;
+    }
+    document.getElementById('ghiAmVanBan').textContent = (ghiAmVanBanCuoi + tamThoi).trim();
+  };
+  ghiAmNhanDang.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+      ghiAmLoiMic({ name: 'NotAllowedError' });
+    else if (e.error !== 'aborted' && e.error !== 'no-speech')
+      ghiAmDatTrangThai('Nhận dạng giọng nói bị lỗi (' + e.error + '), bạn thử lại nhé.');
+  };
+  ghiAmNhanDang.onend = () => {
+    if (!ghiAmDangGhi) return;
+    ghiAmDangGhi = false; ghiAmDungDongHo();
+    ghiAmVanBanCuoi = document.getElementById('ghiAmVanBan').textContent.trim();
+    ghiAmDatTrangThai(ghiAmVanBanCuoi ? 'Nghe xong. Bấm "Đưa vào ô nhắn" để xem/sửa rồi gửi.' : 'Chưa nghe rõ, bạn bấm micro nói lại nhé.');
+    ghiAmCapNhatNut();
+  };
+  try { ghiAmNhanDang.start(); } catch (e) { return ghiAmDatTrangThai('Không bắt đầu nhận dạng được, bạn thử lại nhé.'); }
+  ghiAmDangGhi = true;
+  ghiAmBatDongHo();
+  ghiAmDatTrangThai('Đang nghe... nói tiếng Việt, bấm nút đỏ để dừng');
+  ghiAmCapNhatNut();
+}
+function bamMicGhiAm() {
+  if (dangGoiVoi || choTraLoi) return alert('Đang trong cuộc gọi, bạn kết thúc gọi rồi ghi âm nhé.');
+  if (ghiAmDangGhi) {
+    ghiAmDangGhi = false; ghiAmDungDongHo();
+    if (ghiAmCheDo === 'thoai') { if (ghiAmRecorder && ghiAmRecorder.state !== 'inactive') ghiAmRecorder.stop(); }
+    else if (ghiAmNhanDang) { try { ghiAmNhanDang.stop(); } catch (e) {} ghiAmDangGhi = true; /* onend se tat */ }
+    ghiAmCapNhatNut();
+    return;
+  }
+  if (ghiAmCheDo === 'thoai') ghiAmBatDauThoai(); else ghiAmBatDauVanBan();
+}
+function dongGhiAm() {
+  if (ghiAmDangGhi) {
+    ghiAmDangGhi = false; ghiAmDungDongHo();
+    if (ghiAmRecorder && ghiAmRecorder.state !== 'inactive') { ghiAmRecorder.onstop = null; try { ghiAmRecorder.stop(); } catch (e) {} }
+    if (ghiAmNhanDang) { ghiAmNhanDang.onend = null; try { ghiAmNhanDang.abort(); } catch (e) {} }
+  }
+  ghiAmGiaiPhongMic();
+  ghiAmBlob = null; ghiAmVanBanCuoi = '';
+  document.getElementById('ghiAmBox').classList.add('hidden');
+}
+function ghiAmBaoLoiGui(res) {
+  const chu = { pending: '⏳ Cần người kia đồng ý chat trước khi gửi tin nhắn thoại.',
+    blocked: 'Không gửi được tin nhắn tới người này.',
+    rejected: 'Người này đã từ chối yêu cầu chat. Sau 7 ngày bạn mới gửi yêu cầu lại được.',
+    fast: '⚠️ Gửi nhanh quá, tin thoại chưa gửi được. Chờ một chút rồi gửi lại nhé.',
+    voice: '⚠️ Tin nhắn thoại không gửi được (quá dài hoặc định dạng không hợp lệ).' }[res && res.lyDo];
+  if (chu && dangChat) themTin(dangChat, '<div class="msg sys">' + chu + '</div>');
+  else if (chu) alert(chu);
+}
+function guiGhiAm() {
+  if (ghiAmCheDo === 'vanban') {
+    const chu = ghiAmVanBanCuoi.trim();
+    if (!chu) return;
+    dongGhiAm();
+    const input = document.getElementById('msgInput');
+    input.value = (input.value ? input.value.trim() + ' ' : '') + chu;
+    input.focus();
+    return;
+  }
+  if (!ghiAmBlob) return;
+  const doc = new FileReader();
+  doc.onload = () => {
+    // Bo tham so codecs khoi data URL cho gon dung chuan may chu kiem tra
+    const voice = String(doc.result).replace(/^data:audio\/[^;]+(;codecs=[^;,]+)?/, (m) => 'data:' + (ghiAmBlob.type || 'audio/webm').split(';')[0]);
+    if (voice.length > 550000) return alert('Bản ghi âm quá lớn, bạn ghi ngắn lại nhé (tối đa 60 giây).');
+    const goi = { text: '', voice, voiceDuration: Math.round(ghiAmThoiLuong * 10) / 10 };
+    if (dangPhong) socket.emit('room-chat', Object.assign({ room: dangPhong }, goi), (res) => { if (res && !res.ok) ghiAmBaoLoiGui(res); });
+    else if (dangChat) socket.emit('chat', Object.assign({ to: dangChat }, goi), (res) => { if (res && !res.ok) ghiAmBaoLoiGui(res); });
+    dongGhiAm();
+  };
+  doc.readAsDataURL(ghiAmBlob);
+}
+
 
 let ctxAmThanh = null;
 function moKhoaAmThanh() {

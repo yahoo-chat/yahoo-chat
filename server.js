@@ -186,6 +186,14 @@ const ANH_HOP_LE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$
 function anhHopLe(image, maxLen) {
   return typeof image === 'string' && image.length <= maxLen && ANH_HOP_LE.test(image);
 }
+// Tin nhan thoai: data URL am thanh base64, toi da ~400KB nhi phan
+// (base64 dai ~533k ky tu), thoi luong toi da 65 giay. Gioi han nay de
+// lich su 50 tin khong lam phinh document MongoDB (tran 16MB).
+const AM_THANH_HOP_LE = /^data:audio\/(webm|mp4|ogg|mpeg|x-m4a|aac)(;codecs=[A-Za-z0-9._-]+)?;base64,[A-Za-z0-9+/=]+$/;
+function amThanhHopLe(voice, duration) {
+  return typeof voice === 'string' && voice.length <= 550000 && AM_THANH_HOP_LE.test(voice)
+    && typeof duration === 'number' && isFinite(duration) && duration > 0 && duration <= 65;
+}
 function avatarHopLe(a) {
   if (typeof a !== 'string') return false;
   if (a.startsWith('data:image')) return anhHopLe(a, 80000);
@@ -1312,8 +1320,8 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('chat', ({ to, text, image } = {}, ack) => {
-    if (!myNick || !to || (!text && !image)) return;
+  socket.on('chat', ({ to, text, image, voice, voiceDuration } = {}, ack) => {
+    if (!myNick || !to || (!text && !image && !voice)) return;
     if (quaNhanh()) { if (typeof ack === 'function') ack({ ok: false, lyDo: 'fast' }); return; }
     if (!coUser(to)) return;
     // Lan dau chat rieng can nguoi kia dong y (chong spam); quan tri duoc mien
@@ -1345,11 +1353,12 @@ io.on('connection', (socket) => {
       }
     }
     if (image && !anhHopLe(image, 900000)) { if (ack) ack({ ok: false, lyDo: 'image' }); return; }
+    if (voice && !amThanhHopLe(voice, voiceDuration)) { if (ack) ack({ ok: false, lyDo: 'voice' }); return; }
     if (ack) ack({ ok: true });
-    const msg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), from: myNick, to, avatar: db.users[myNick].avatar, status: db.users[myNick].status, text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
+    const msg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), from: myNick, to, avatar: db.users[myNick].avatar, status: db.users[myNick].status, text: voice ? '' : locTuBay(String(text || '')).slice(0, 1000), image: voice ? null : (image || null), voice: voice || null, voiceDuration: voice ? Math.round(voiceDuration * 10) / 10 : null, time: Date.now() };
     luuLichSu(khoaCap(myNick, to), msg);
     io.to('user:' + to).emit('chat', msg);
-    if (to !== myNick) guiPush(to, 'Yahoo Chat: ' + myNick, msg.text || 'Đã gửi một ảnh', myNick, null);
+    if (to !== myNick) guiPush(to, 'Yahoo Chat: ' + myNick, msg.voice ? '🎤 Tin nhắn thoại' : (msg.text || 'Đã gửi một ảnh'), myNick, null);
     socket.emit('chat', msg); // hien lai cho chinh minh
   });
 
@@ -1628,7 +1637,7 @@ io.on('connection', (socket) => {
     if (!ADMIN_NICKS.includes(myNick) && db.roomManagers[room] !== myNick) return;
     const msg = (db.history['room:' + room] || []).find(m => m.id === id);
     if (!msg || msg.recalled) return;
-    db.pins[room] = { id: msg.id, from: msg.from, text: msg.text, image: msg.image, time: msg.time, pinnedBy: myNick };
+    db.pins[room] = { id: msg.id, from: msg.from, text: msg.text, image: msg.image, voice: msg.voice || null, voiceDuration: msg.voiceDuration || null, time: msg.time, pinnedBy: myNick };
     saveDb();
     io.to('room:' + room).emit('room-pin', { room, pin: db.pins[room] });
   });
@@ -1649,16 +1658,19 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room-chat', ({ room, text, image }) => {
-    if (!myNick || !rooms.has(room) || (!text && !image) || quaNhanh()) return;
-    if (!rooms.get(room).has(myNick)) return; // phai o trong phong moi chat duoc
-    if (image && !anhHopLe(image, 900000)) return;
+  socket.on('room-chat', ({ room, text, image, voice, voiceDuration } = {}, ack) => {
+    if (!myNick || !rooms.has(room) || (!text && !image && !voice)) return;
+    if (quaNhanh()) { if (typeof ack === 'function') ack({ ok: false, lyDo: 'fast' }); return; }
+    if (!rooms.get(room).has(myNick)) { if (typeof ack === 'function') ack({ ok: false, lyDo: 'room' }); return; } // phai o trong phong moi chat duoc
+    if (image && !anhHopLe(image, 900000)) { if (typeof ack === 'function') ack({ ok: false, lyDo: 'image' }); return; }
+    if (voice && !amThanhHopLe(voice, voiceDuration)) { if (typeof ack === 'function') ack({ ok: false, lyDo: 'voice' }); return; }
+    if (typeof ack === 'function') ack({ ok: true });
     const msg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), room, from: myNick, avatar: db.users[myNick].avatar, status: db.users[myNick].status,
-                  text: locTuBay(String(text || '')).slice(0, 1000), image: image || null, time: Date.now() };
+                  text: voice ? '' : locTuBay(String(text || '')).slice(0, 1000), image: voice ? null : (image || null), voice: voice || null, voiceDuration: voice ? Math.round(voiceDuration * 10) / 10 : null, time: Date.now() };
     luuLichSu('room:' + room, msg);
     io.to('room:' + room).emit('room-chat', msg);
     (db.roomFollowers[room] || []).forEach(nick => {
-      if (nick !== myNick) guiPush(nick, 'Yahoo Chat: ' + myNick + ' trong phòng ' + room, msg.text || 'Đã gửi một ảnh', myNick, room);
+      if (nick !== myNick) guiPush(nick, 'Yahoo Chat: ' + myNick + ' trong phòng ' + room, msg.voice ? '🎤 Tin nhắn thoại' : (msg.text || 'Đã gửi một ảnh'), myNick, room);
     });
   });
 
@@ -1678,7 +1690,7 @@ io.on('connection', (socket) => {
   }
   function phatCapNhatTin(msg, room) {
     const goi = { id: msg.id, room: room || null, from: msg.from, to: msg.to || null,
-                  text: msg.text, image: msg.image, recalled: !!msg.recalled, edited: !!msg.edited };
+                  text: msg.text, image: msg.image, voice: msg.voice || null, voiceDuration: msg.voiceDuration || null, recalled: !!msg.recalled, edited: !!msg.edited };
     if (room) io.to('room:' + room).emit('msg-updated', goi);
     else { io.to('user:' + msg.from).emit('msg-updated', goi); io.to('user:' + msg.to).emit('msg-updated', goi); }
   }
@@ -1690,14 +1702,14 @@ io.on('connection', (socket) => {
     if (msg.callLog && !laQuanTri) return; // nhat ky cuoc goi khong tu thu hoi duoc
     const laQuanLyPhong = room && db.roomManagers[room] === myNick;
     if (msg.from !== myNick && !laQuanTri && !laQuanLyPhong) return;
-    msg.recalled = true; msg.text = ''; msg.image = null;
+    msg.recalled = true; msg.text = ''; msg.image = null; msg.voice = null; msg.voiceDuration = null;
     msg.recalledBy = msg.from === myNick ? 'self' : 'admin';
     saveDb(); phatCapNhatTin(msg, room);
   });
   socket.on('msg-edit', ({ id, room, to, text }) => {
     if (!myNick || !id || !text) return;
     const { msg } = timTin(id, room, to);
-    if (!msg || msg.recalled || msg.callLog || msg.gameAnnounce || msg.from !== myNick || msg.image) return;
+    if (!msg || msg.recalled || msg.callLog || msg.gameAnnounce || msg.from !== myNick || msg.image || msg.voice) return;
     if (Date.now() - msg.time > 30 * 60 * 1000) return; // chi sua trong 30 phut
     msg.text = locTuBay(String(text)).slice(0, 1000);
     msg.edited = true;
@@ -1814,6 +1826,8 @@ io.on('connection', (socket) => {
             text: m.recalled ? '' : locTuBay(String(m.text || '')).slice(0, 1000),
             gameAnnounce: !!m.gameAnnounce,
             image: m.recalled ? null : (anhHopLe(m.image, 900000) ? m.image : null),
+            voice: (!m.recalled && amThanhHopLe(m.voice, m.voiceDuration)) ? m.voice : null,
+            voiceDuration: (!m.recalled && amThanhHopLe(m.voice, m.voiceDuration)) ? Math.round(m.voiceDuration * 10) / 10 : null,
             time: typeof m.time === 'number' ? m.time : Date.now()
           }));
         }
@@ -1885,6 +1899,8 @@ io.on('connection', (socket) => {
             from: typeof pin.from === 'string' ? pin.from.slice(0, 30) : '',
             text: locTuBay(String(pin.text || '')).slice(0, 1000),
             image: anhHopLe(pin.image, 900000) ? pin.image : null,
+            voice: amThanhHopLe(pin.voice, pin.voiceDuration) ? pin.voice : null,
+            voiceDuration: amThanhHopLe(pin.voice, pin.voiceDuration) ? Math.round(pin.voiceDuration * 10) / 10 : null,
             time: typeof pin.time === 'number' ? pin.time : Date.now(),
             pinnedBy: typeof pin.pinnedBy === 'string' ? pin.pinnedBy.slice(0, 30) : '' };
         }
