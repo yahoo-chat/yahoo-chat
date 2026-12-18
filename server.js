@@ -179,6 +179,35 @@ function phatThanhVien(room) {
   io.to('room:' + room).emit('room-members', { room, members });
 }
 
+// Nhat ky cuoc goi: ghi vao lich su chat rieng cua hai ben
+const cuocGoiCho = {};
+function ketThucCuocGoi(khoa, ketQua) {
+  const c = cuocGoiCho[khoa];
+  if (!c) return;
+  delete cuocGoiCho[khoa];
+  clearTimeout(c.timer);
+  const bieuTuong = c.kind === 'audio' ? '📞' : '📹';
+  const tenLoai = c.kind === 'audio' ? 'Cuộc gọi' : 'Cuộc gọi video';
+  let text;
+  if (ketQua === 'missed') text = `${bieuTuong} ${tenLoai} nhỡ từ ${c.from}`;
+  else if (ketQua === 'rejected') text = `${bieuTuong} ${tenLoai} bị từ chối`;
+  else {
+    const giay = Math.max(1, Math.round((Date.now() - (c.answeredAt || c.at)) / 1000));
+    const phut = Math.floor(giay / 60), giayLe = giay % 60;
+    text = `${bieuTuong} ${tenLoai} • ${phut > 0 ? phut + ' phút ' : ''}${giayLe} giây`;
+  }
+  const msg = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), from: c.from, to: c.to,
+                avatar: (db.users[c.from] || {}).avatar, status: '', text, image: null, time: Date.now(), callLog: true };
+  luuLichSu(khoa, msg);
+  io.to('user:' + c.from).emit('chat', msg);
+  io.to('user:' + c.to).emit('chat', msg);
+  if (ketQua === 'missed') {
+    io.to('user:' + c.from).emit('call-signal', { from: c.to, data: { type: 'end' } });
+    io.to('user:' + c.to).emit('call-signal', { from: c.from, data: { type: 'end' } });
+    guiPush(c.to, 'Yahoo Chat', `${tenLoai} nhỡ từ ${c.from}`, c.from, null);
+  }
+}
+
 io.on('connection', (socket) => {
   let myNick = null;
   let lanGuiCuoi = 0;
@@ -280,15 +309,31 @@ io.on('connection', (socket) => {
   });
 
   // ---------- Chat video webcam (WebRTC, may chu chi chuyen tin hieu) ----------
+  // ---------- Goi video / goi thuong (WebRTC) + nhat ky cuoc goi ----------
   socket.on('call-signal', ({ to, data }) => {
     if (!myNick || !to || !data || !db.users[to]) return;
+    const quyenChan = db.chatPerms[khoaCap(myNick, to)];
+    if (to !== myNick && typeof quyenChan === 'string' && quyenChan.startsWith('blocked:')) return;
     if (to !== myNick && !ADMIN_NICKS.includes(myNick)) {
       const quyen = db.chatPerms[khoaCap(myNick, to)];
       const daTungChat = (db.history[khoaCap(myNick, to)] || []).length > 0;
-      if (quyen !== 'ok' && !daTungChat) return; // can dong y chat truoc khi goi
+      if (quyen !== 'ok' && !daTungChat) return;
+    }
+    const khoa = khoaCap(myNick, to);
+    if (data.type === 'offer') {
+      cuocGoiCho[khoa] = { from: myNick, to, kind: data.kind === 'audio' ? 'audio' : 'video', at: Date.now(), answered: false,
+        timer: setTimeout(() => ketThucCuocGoi(khoa, 'missed'), 45000) };
+      guiPush(to, 'Yahoo Chat', myNick + (data.kind === 'audio' ? ' đang gọi cho bạn' : ' đang gọi video cho bạn'), myNick, null);
+    } else if (data.type === 'answer') {
+      const c = cuocGoiCho[khoa];
+      if (c) { c.answered = true; c.answeredAt = Date.now(); clearTimeout(c.timer); }
+    } else if (data.type === 'busy') {
+      ketThucCuocGoi(khoa, 'rejected');
+    } else if (data.type === 'end') {
+      const c = cuocGoiCho[khoa];
+      if (c) ketThucCuocGoi(khoa, c.answered ? 'ended' : (myNick === c.to ? 'rejected' : 'missed'));
     }
     io.to('user:' + to).emit('call-signal', { from: myNick, data });
-    if (data.type === 'offer') guiPush(to, 'Yahoo Chat', myNick + ' đang gọi video cho bạn', myNick, null);
   });
 
   socket.on('buzz', ({ to }) => {
