@@ -123,7 +123,7 @@ function avatarHopLe(a) {
 const webpush = require('web-push');
 if (!db.vapid) { db.vapid = webpush.generateVAPIDKeys(); saveDb(); }
 webpush.setVapidDetails('mailto:admin@vietbaohiem.life', db.vapid.publicKey, db.vapid.privateKey);
-function guiPush(nick, title, body, tuNguoi, tuPhong) {
+function guiPush(nick, title, body, tuNguoi, tuPhong, laCuocGoi) {
   const mute = db.mutes[nick];
   if (mute) {
     if (mute.all) return;
@@ -133,7 +133,7 @@ function guiPush(nick, title, body, tuNguoi, tuPhong) {
   const subs = db.pushSubs[nick] || [];
   subs.forEach(sub => {
     // TTL 1 ngay + urgency high: may tat/offline lau van nhan duoc khi mo lai
-    webpush.sendNotification(sub, JSON.stringify({ title, body }), { TTL: 86400, urgency: 'high' }).catch(err => {
+    webpush.sendNotification(sub, JSON.stringify({ title, body, call: !!laCuocGoi }), { TTL: laCuocGoi ? 60 : 86400, urgency: 'high' }).catch(err => {
       // 400/401/403: dang ky cu khong con khop khoa bao mat cua may chu -> bo
       if ([400, 401, 403, 404, 410].includes(err.statusCode)) {
         db.pushSubs[nick] = (db.pushSubs[nick] || []).filter(x => x.endpoint !== sub.endpoint);
@@ -179,6 +179,10 @@ function phatThanhVien(room) {
   io.to('room:' + room).emit('room-members', { room, members });
 }
 
+function dangOnline(nick) {
+  const room = io.sockets.adapter.rooms.get('user:' + nick);
+  return !!(room && room.size > 0);
+}
 // Nhat ky cuoc goi: ghi vao lich su chat rieng cua hai ben
 const cuocGoiCho = {};
 function ketThucCuocGoi(khoa, ketQua) {
@@ -323,7 +327,8 @@ io.on('connection', (socket) => {
     if (data.type === 'offer') {
       cuocGoiCho[khoa] = { from: myNick, to, kind: data.kind === 'audio' ? 'audio' : 'video', at: Date.now(), answered: false,
         timer: setTimeout(() => ketThucCuocGoi(khoa, 'missed'), 45000) };
-      guiPush(to, 'Yahoo Chat', myNick + (data.kind === 'audio' ? ' đang gọi cho bạn' : ' đang gọi video cho bạn'), myNick, null);
+      guiPush(to, '📞 Cuộc gọi đến', myNick + (data.kind === 'audio' ? ' đang gọi cho bạn' : ' đang gọi video cho bạn'), myNick, null, true);
+      socket.emit('call-status', { to, online: dangOnline(to) });
     } else if (data.type === 'answer') {
       const c = cuocGoiCho[khoa];
       if (c) { c.answered = true; c.answeredAt = Date.now(); clearTimeout(c.timer); }

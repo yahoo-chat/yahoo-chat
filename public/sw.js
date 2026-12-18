@@ -9,7 +9,10 @@ self.addEventListener('push', (e) => {
     body: data.body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    vibrate: [200, 100, 200]
+    vibrate: data.call ? [500, 200, 500, 200, 500, 200, 500, 200, 500] : [200, 100, 200],
+    requireInteraction: !!data.call,
+    tag: data.call ? 'cuoc-goi-den' : undefined,
+    renotify: !!data.call
   }));
 });
 self.addEventListener('notificationclick', (e) => {

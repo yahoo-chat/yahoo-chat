@@ -1108,6 +1108,7 @@ async function batDauGoi(kind) {
 async function ngheMay() {
   if (!choTraLoi) return;
   const { from, sdp, kind } = choTraLoi;
+  tatChuongDen();
   choTraLoi = null;
   try {
     dangGoiVoi = from;
@@ -1132,6 +1133,7 @@ function ketThucGoi(baoBenKia) {
   if (pc) { pc.close(); pc = null; }
   if (luongCuaToi) { luongCuaToi.getTracks().forEach(t => t.stop()); luongCuaToi = null; }
   dangGoiVoi = null; choTraLoi = null; hangIce = []; camTruoc = true;
+  tatChuongDen(); tatTiengTut();
   const vb = document.getElementById('videoBan'); if (vb) vb.srcObject = null;
   const vt = document.getElementById('videoToi'); if (vt) vt.srcObject = null;
   const nut = document.getElementById('nutNghe'); if (nut) nut.style.display = 'none';
@@ -1162,6 +1164,34 @@ window.addEventListener('beforeunload', () => {
   if (dangGoiVoi) socket.emit('call-signal', { to: dangGoiVoi, data: { type: 'end' } });
 });
 
+
+let timerChuong = null, timerTut = null;
+function batChuongDen() {
+  tatChuongDen();
+  const reo = () => { beep(990); setTimeout(() => beep(990), 350); if (navigator.vibrate) navigator.vibrate([400, 200, 400]); };
+  reo();
+  timerChuong = setInterval(reo, 2000);
+}
+function tatChuongDen() {
+  clearInterval(timerChuong); timerChuong = null;
+  if (navigator.vibrate) navigator.vibrate(0);
+}
+function batTiengTut() {
+  tatTiengTut();
+  const tut = () => beep(440);
+  tut();
+  timerTut = setInterval(tut, 3000);
+}
+function tatTiengTut() { clearInterval(timerTut); timerTut = null; }
+socket.on('call-status', ({ to, online }) => {
+  const el = document.getElementById('videoTrangThai');
+  if (!el || !dangGoiVoi) return;
+  el.textContent = online
+    ? '🔔 Đang đổ chuông tới ' + to + ' (đang online)...'
+    : '📴 ' + to + ' đang offline — đã gửi thông báo cuộc gọi, chờ họ mở app...';
+  if (online) batTiengTut(); else tatTiengTut();
+});
+
 socket.on('call-signal', async ({ from, data }) => {
   if (data.type === 'offer') {
     if (dangGoiVoi || choTraLoi) { // dang trong cuoc goi khac: bao ban, khong chiem man hinh
@@ -1172,13 +1202,12 @@ socket.on('call-signal', async ({ from, data }) => {
     hopVideo().style.display = 'flex';
     document.getElementById('videoTrangThai').textContent = (data.kind === 'audio' ? '📞 ' : '📹 ') + from + (data.kind === 'audio' ? ' đang gọi cho bạn' : ' đang gọi video cho bạn');
     document.getElementById('nutNghe').style.display = 'inline-block';
-    beep(990); setTimeout(() => beep(990), 300); setTimeout(() => beep(990), 900);
-    if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
+    batChuongDen();
     thongBaoTinMoi(from, data.kind === 'audio' ? 'đang gọi cho bạn' : 'đang gọi video cho bạn');
     clearTimeout(timerGoi);
     timerGoi = setTimeout(() => { if (choTraLoi) ketThucGoi(false); }, 50000);
   } else if (data.type === 'answer' && pc) {
-    clearTimeout(timerGoi); timerGoi = null;
+    clearTimeout(timerGoi); timerGoi = null; tatTiengTut();
     await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
     await apDungIceCho();
     document.getElementById('videoTrangThai').textContent = 'Đang kết nối với ' + from;
