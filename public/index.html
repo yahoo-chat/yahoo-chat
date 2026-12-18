@@ -50,7 +50,8 @@
   .badge { background:#e33; color:#fff; border-radius:10px; font-size:11px; padding:1px 7px; margin-left:auto; }
   /* Cua so chat */
   #chatArea { flex:1; display:flex; flex-direction:column; }
-  #chatHead { background:#7b0099; color:#fff; padding:12px 16px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; }
+  #chatHead { background:#7b0099; color:#fff; padding:12px 16px; font-weight:bold; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  #chatHead button { min-height:36px; }
   #buzzBtn { background:#ffcc00; border:0; border-radius:6px; padding:6px 14px; font-weight:bold; cursor:pointer; }
   #msgs { flex:1; overflow-y:auto; padding:14px; background:#fff; }
   .msg { margin:6px 0; font-size:14px; line-height:1.45; }
@@ -143,13 +144,97 @@
   #profileBox .close, #viewProfile .close { background:#eee; color:#333; }
   #viewProfile .row { margin:8px 0; font-size:15px; }
   #viewProfile .row b { color:#7b0099; }
-  .meBtn { flex:1; background:#fff; color:#7b0099; border:0; border-radius:6px; padding:7px 4px; font-weight:bold; cursor:pointer; font-size:12px; }
+  .meBtn { flex:1 1 30%; min-height:34px; background:#fff; color:#7b0099; border:0; border-radius:6px; padding:7px 4px; font-weight:bold; cursor:pointer; font-size:12px; }
 
   #inAppBar { position:fixed; top:0; left:0; right:0; z-index:80; background:#fff3cd; color:#664d03;
               padding:10px 14px; font-size:14px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.2); }
   #inAppBar button { background:#7b0099; color:#fff; border:0; border-radius:6px; padding:7px 14px;
                      font-weight:bold; cursor:pointer; margin-left:8px; }
 .tinBtn{background:none;border:none;cursor:pointer;font-size:12px;opacity:.45;padding:0 2px}.tinBtn:hover{opacity:1}.thuHoi{color:#999}.daSua{color:#999;font-size:11px}
+
+  /* ===== Game co caro / co vua ===== */
+  #gameBtn { background:#ff8c00; color:#fff; border:0; border-radius:6px; padding:6px 12px; font-weight:bold; cursor:pointer; margin-right:8px; }
+  #gameMenu, #gameInviteBox, #gameBox { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:70; }
+  #gameMenu, #gameInviteBox { z-index:75; }
+  #gameMenu .box, #gameInviteBox .box { background:#fff; border-radius:14px; padding:22px; width:330px; max-width:92vw; text-align:center; }
+  #gameMenu h3, #gameInviteBox h3 { margin:0 0 14px; color:#7b0099; }
+  .gameChonBtn { display:block; width:100%; margin:8px 0; background:#7b0099; color:#fff; border:0; border-radius:10px; padding:14px; font-size:17px; font-weight:bold; cursor:pointer; }
+  .gameDongBtn { background:#eee !important; color:#333 !important; }
+  #gameBox .box { background:#fff; border-radius:14px; padding:14px; width:min(98vw,760px); max-height:96vh; max-height:96dvh; overflow-y:auto; text-align:center; }
+  #gameTieuDe { color:#7b0099; margin:0 0 4px; font-size:19px; }
+  #gameTrangThai { font-size:15px; margin:6px 0 10px; min-height:22px; }
+  #gameTrangThai .thang { color:#2e9e4f; font-weight:bold; font-size:18px; }
+  #gameTrangThai .thua { color:#c00; font-weight:bold; font-size:18px; }
+  #gameBan { margin:0 auto; width:min(96vw,720px); }
+  .caroLuoi { display:grid; grid-template-columns:repeat(15,1fr); background:#f5deb3; border:2px solid #b8860b; width:min(100%,62vh); margin:0 auto; }
+  .caroO { aspect-ratio:1; border:1px solid #d8b978; display:flex; align-items:center; justify-content:center;
+           font-weight:bold; cursor:pointer; font-size:clamp(11px,3.4vw,20px); user-select:none; -webkit-tap-highlight-color:transparent; }
+  .caroO.x { color:#c00; } .caroO.o { color:#0057c8; }
+  .caroO.cuoi { background:#ffe082; }
+  .vuaLuoi { display:grid; grid-template-columns:repeat(8,1fr); border:3px solid #7b4a21; width:min(100%,62vh); margin:0 auto; }
+  .vuaO { aspect-ratio:1; display:flex; align-items:center; justify-content:center; cursor:pointer;
+          font-size:clamp(24px,8.5vw,44px); line-height:1; user-select:none; -webkit-tap-highlight-color:transparent; position:relative; }
+  .vuaO.sang { background:#f0d9b5; } .vuaO.toi { background:#b58863; }
+  .vuaO.chon { outline:3px solid #2e9e4f; outline-offset:-3px; }
+  .vuaO.cuoi { box-shadow:inset 0 0 0 100px rgba(255,235,59,.45); }
+  .vuaO.chieu { box-shadow:inset 0 0 0 100px rgba(229,57,53,.55); }
+  .vuaO .dich::after { content:''; position:absolute; width:26%; height:26%; border-radius:50%; background:rgba(46,158,79,.65); }
+  .vuaO .quanTrang { color:#fff; text-shadow:0 0 2px #000,0 1px 2px #000; }
+  .vuaO .quanDen { color:#111; text-shadow:0 0 2px rgba(255,255,255,.6); }
+  .tuongBan { position:relative; width:min(92vw,450px,56vh); aspect-ratio:9/10; margin:0 auto;
+              background:#f7e3b0; border:3px solid #8a5a2b; border-radius:6px; }
+  .tuongBan svg { position:absolute; inset:0; width:100%; height:100%; }
+  .tuongBan svg line { stroke:#8a5a2b; stroke-width:3; }
+  .tuongSong { font-size:44px; fill:#8a5a2b; font-weight:bold; letter-spacing:8px; }
+  .tuongO { position:absolute; width:11%; aspect-ratio:1; transform:translate(-50%,-50%);
+            display:flex; align-items:center; justify-content:center; cursor:pointer;
+            -webkit-tap-highlight-color:transparent; }
+  .tuongQuan { width:92%; aspect-ratio:1; border-radius:50%; background:#fff8e7;
+               display:flex; align-items:center; justify-content:center;
+               font-weight:bold; font-size:clamp(10px,3.2vw,16px); user-select:none;
+               box-shadow:0 1px 3px rgba(0,0,0,.35); }
+  .tuongQuan.do { color:#c00; border:2.5px solid #c00; }
+  .tuongQuan.den { color:#1a1a1a; border:2.5px solid #1a1a1a; }
+  .tuongQuan.chon { outline:3px solid #2e9e4f; outline-offset:1px; background:#d9f2e2; }
+  .tuongQuan.chieu { background:#ffc9c9; }
+  .tuongDich { position:absolute; width:26%; aspect-ratio:1; border-radius:50%;
+               background:rgba(46,158,79,.7); z-index:2; pointer-events:none; }
+  .tuongCuoi { position:absolute; inset:2%; border:2.5px dashed rgba(255,140,0,.9);
+               border-radius:50%; pointer-events:none; }
+  #biaCanvas { width:100%; aspect-ratio:2/1; border-radius:10px; touch-action:none;
+               box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  #biaDieuKhien { margin-top:8px; display:flex; gap:10px; align-items:center;
+                  justify-content:center; flex-wrap:wrap; }
+  #biaDieuKhien input[type=range] { width:150px; vertical-align:middle; }
+  #biaDanhBtn { background:#2e9e4f; color:#fff; border:0; border-radius:8px;
+                padding:10px 26px; font-weight:bold; font-size:16px; cursor:pointer; }
+  #biaDatLaiBtn { background:#eee; color:#333; border:0; border-radius:8px;
+                  padding:10px 14px; font-weight:bold; cursor:pointer; }
+  #gameNut { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  #gameNut button { border:0; border-radius:8px; padding:10px 16px; font-weight:bold; cursor:pointer; font-size:14px; }
+  #gamePhongCap { margin-top:10px; }
+  #gameTicker { position:fixed; top:0; left:0; right:0; height:30px; z-index:65;
+                background:#f3e8fa; border-bottom:2px solid #7b0099; overflow:hidden;
+                display:flex; align-items:center; }
+  #gameTickerChu { white-space:nowrap; font-weight:bold; font-size:15px; color:#7b0099;
+                   will-change:transform; padding-left:8px; }
+  #gameTickerDong { position:absolute; right:4px; top:50%; transform:translateY(-50%);
+                    background:#f3e8fa; border:0; color:#7b0099; font-weight:bold;
+                    font-size:15px; cursor:pointer; padding:2px 8px; z-index:2; }
+  body.coTicker #app { height:calc(100vh - 30px); height:calc(100dvh - 30px); margin-top:30px; }
+  #gameTySo { font-size:13px; color:#555; margin:2px 0 6px; }
+  #bxhBox { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:76; }
+  #bxhBox .box { background:#fff; border-radius:14px; padding:18px; width:420px; max-width:94vw; max-height:92vh; overflow-y:auto; text-align:center; }
+  #bxhBox h3 { margin:0 0 12px; color:#7b0099; }
+  .bxhTab { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:12px; }
+  .bxhTab button { border:0; border-radius:8px; padding:8px 12px; font-weight:bold; cursor:pointer; background:#f3e8fa; color:#7b0099; }
+  .bxhTab button.dangChon { background:#7b0099; color:#fff; }
+  .bxhBang { width:100%; border-collapse:collapse; font-size:14px; }
+  .bxhBang th, .bxhBang td { padding:7px 4px; border-bottom:1px solid #eee; text-align:center; }
+  .bxhBang td.nick { text-align:left; font-weight:bold; word-break:break-all; }
+  .bxhBang tr.toi { background:#fff3cd; }
+  .bxhAva img { width:22px; height:22px; border-radius:50%; vertical-align:-6px; }
+  #gamePhongCap button { font-size:36px; background:#f3e8fa; border:2px solid #7b0099; border-radius:10px; margin:0 4px; cursor:pointer; padding:4px 12px; }
 </style>
 </head>
 <body>
@@ -163,6 +248,7 @@
   <button onclick="dangNhap()">Đăng nhập</button>
 </div>
 
+<div id="gameTicker" class="hidden"><span id="gameTickerChu"></span><button id="gameTickerDong" title="Đóng dòng thông báo" onclick="dongTickerGame()">✕</button></div>
 <div id="app" class="hidden">
   <div id="buddies">
     <div id="me">
@@ -171,8 +257,9 @@
         <span class="nick" id="myNick"></span>
       </div>
       <input id="myStatus" placeholder="Status của bạn... (Enter để lưu)">
-      <div style="margin-top:8px;display:flex;gap:6px">
+      <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
         <button class="meBtn" onclick="moHoSo()">👤 Hồ sơ của tôi</button>
+        <button class="meBtn" onclick="moBangXepHang()">🏆 Bảng xếp hạng game</button>
         <button class="meBtn" onclick="luuAppRaManHinh()">📲 Lưu app ra màn hình</button>
         <button class="meBtn" onclick="dangXuat()">🔄 Đăng xuất / Đổi nick</button>
         <button class="meBtn" onclick="batThongBao()">🔔 Bật thông báo</button>
@@ -195,7 +282,7 @@
   <div id="chatArea">
     <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
     <div id="chatBox" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="callBtn" class="hidden" style="background:#2e9e4f;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="batDauGoi('video')">📹 Gọi video</button><button id="audioCallBtn" class="hidden" style="background:#7b0099;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="batDauGoi('audio')">📞 Gọi</button><button id="blockBtn" class="hidden" style="background:#333;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chanNguoiNay()">⛔ Chặn</button><button id="muteBtn" style="background:#666;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="tatBatThongBaoCuocChat()">🔕</button><button id="mgrBtn" class="hidden" style="background:#f5a623;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chiDinhQuanLy()">👑 Quản lý</button><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
+      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="gameBtn" class="hidden" onclick="moMenuGame()">🎮 Mời chơi</button><button id="callBtn" class="hidden" style="background:#2e9e4f;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="batDauGoi('video')">📹 Gọi video</button><button id="audioCallBtn" class="hidden" style="background:#7b0099;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="batDauGoi('audio')">📞 Gọi</button><button id="blockBtn" class="hidden" style="background:#333;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chanNguoiNay()">⛔ Chặn</button><button id="muteBtn" style="background:#666;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="tatBatThongBaoCuocChat()">🔕</button><button id="mgrBtn" class="hidden" style="background:#f5a623;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chiDinhQuanLy()">👑 Quản lý</button><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
       <div id="memberBar" class="hidden"></div>
       <div id="msgs"></div>
       <div id="typingBar" style="display:none;color:#888;font-style:italic;font-size:12px;padding:2px 10px"></div>
@@ -224,10 +311,10 @@ document.getElementById('emos').innerHTML =
 function dangNhap() {
   const nick = document.getElementById('nick').value.trim();
   const password = document.getElementById('pass').value;
-  localStorage.setItem('yahoo-nick', nick);
-  localStorage.setItem('yahoo-pass', password);
   socket.emit('login', { nick, password }, (res) => {
     if (!res.ok) { localStorage.removeItem('yahoo-pass'); document.getElementById('loginErr').textContent = res.error; return; }
+    localStorage.setItem('yahoo-nick', nick);
+    localStorage.setItem('yahoo-pass', password);
     me = res.nick; isAdmin = !!res.isAdmin; daDangNhapXong = true; hoSoCuaToi = res.profile || {}; xinQuyenThongBao(); dangKyPush(res.vapidKey); mutes = res.mutes || mutes; daChan = res.blocked || []; veNutMute();
     document.getElementById('adminBar').classList.toggle('hidden', !isAdmin);
     document.getElementById('myNick').textContent = me;
@@ -251,7 +338,12 @@ document.getElementById('myStatus').addEventListener('keydown', e => {
   if (e.key === 'Enter') socket.emit('set-status', { status: e.target.value });
 });
 
+let danhSachBanBeCuoi = [];
 socket.on('buddy-list', (list) => {
+  danhSachBanBeCuoi = list;
+  veDanhSachBanBe(list);
+});
+function veDanhSachBanBe(list) {
   list.forEach(b => banBe[b.nick] = b);
   if (dangChat && banBe[dangChat]) veTieuDeChatRieng(dangChat);
   const el = document.getElementById('buddyList');
@@ -263,7 +355,7 @@ socket.on('buddy-list', (list) => {
       ${chuaDoc[b.nick] ? `<span class="badge">${chuaDoc[b.nick]}</span>` : ''}
       ${isAdmin ? `<button class="banBtn" title="Đặt lại mật khẩu cho người này" onclick="event.stopPropagation();datLaiMatKhau(${attrArg(b.nick)})">🔑</button><button class="banBtn" title="Khóa tài khoản này" onclick="event.stopPropagation();khoaTaiKhoan(${attrArg(b.nick)})">🚫 Khóa</button>` : ''}
     </div>`).join('') || '<p style="color:#888;font-size:13px;padding:8px">Chưa có ai khác. Gửi link cho bạn bè vào đăng ký nick nhé!</p>';
-});
+}
 
 function avaHtml(a) {
   return anhOk(a) ? `<img src="${a}">` : esc(a || '😀');
@@ -304,18 +396,20 @@ function moChat(nick) {
   veNutMute();
   document.getElementById('msgs').innerHTML = (lichSu[nick] || []).join('');
   cuonXuong();
-  socket.emit('set-status', {}); // kich hoat ve lai danh sach (bo badge)
+  veDanhSachBanBe(danhSachBanBeCuoi); // ve lai tai cho de bo badge, khong lam phien may chu
   document.getElementById('msgInput').focus();
 }
 
 function themTin(nick, html) {
-  (lichSu[nick] = lichSu[nick] || []).push(html);
+  const arr = lichSu[nick] = lichSu[nick] || [];
+  arr.push(html);
+  if (arr.length > 200) arr.splice(0, arr.length - 200); // tranh phinh bo nho khi chat lau
   if (dangChat === nick) {
     document.getElementById('msgs').insertAdjacentHTML('beforeend', html);
     cuonXuong();
   } else {
     chuaDoc[nick] = (chuaDoc[nick] || 0) + 1;
-    socket.emit('set-status', {});
+    veDanhSachBanBe(danhSachBanBeCuoi);
   }
 }
 function cuonXuong() { const m = document.getElementById('msgs'); m.scrollTop = m.scrollHeight; }
@@ -376,7 +470,12 @@ function xuLyFileAva(e) {
 
 // ---------- Phong chat ----------
 const PHONG_MAC_DINH = ['Phòng chung', 'Tám chuyện', 'Bảo hiểm ô tô'];
+let danhSachPhongCuoi = [];
 socket.on('room-list', (list) => {
+  danhSachPhongCuoi = list;
+  veDanhSachPhong(list);
+});
+function veDanhSachPhong(list) {
   list.forEach(r => phongInfo[r.name] = r);
   capNhatNutPhong(); veNutMute(); veTinGhim();
   document.getElementById('roomList').innerHTML = list.map(r => {
@@ -397,7 +496,7 @@ socket.on('room-list', (list) => {
       ${nutXoa}
     </div>`;
   }).join('');
-});
+}
 function xoaPhong(name) {
   if (!confirm(`Xóa phòng "${name}"?\nMọi người trong phòng sẽ bị đưa ra, lịch sử chat của phòng mất hẳn và phòng không còn trong file sao lưu sau. 3 phòng mặc định không xóa được.`)) return;
   socket.emit('delete-room', { name }, (res) => {
@@ -465,7 +564,7 @@ function vaoPhong(name) {
 // ---------- Thu hoi / sua / xoa tin nhan ----------
 function nutTin(msg, room) {
   if (!msg.id || msg.recalled) return '';
-  const thamSo = `'${msg.id}', ${room ? attrArg(room) : 'null'}, ${room ? 'null' : attrArg(msg.from === me ? msg.to : msg.from)}`;
+  const thamSo = `${attrArg(msg.id)}, ${room ? attrArg(room) : 'null'}, ${room ? 'null' : attrArg(msg.from === me ? msg.to : msg.from)}`;
   let nut = '';
   if (msg.from === me) {
     if (!msg.image && Date.now() - msg.time < 30 * 60 * 1000)
@@ -475,7 +574,7 @@ function nutTin(msg, room) {
     nut += ` <button class="tinBtn" title="Xóa tin nhắn vi phạm (quản trị)" onclick="thuHoiTin(${thamSo})">🗑</button>`;
   }
   if (room && (isAdmin || (phongInfo[room] && phongInfo[room].manager === me)))
-    nut += ` <button class="tinBtn" title="Ghim tin nhắn này lên đầu phòng" onclick="socket.emit('pin-msg',{room:${attrArg(room)},id:'${msg.id}'})">📌</button>`;
+    nut += ` <button class="tinBtn" title="Ghim tin nhắn này lên đầu phòng" onclick="socket.emit('pin-msg',{room:${attrArg(room)},id:${attrArg(msg.id)}})">📌</button>`;
   return nut;
 }
 function noiDungTin(msg) {
@@ -493,7 +592,8 @@ function suaTin(id, room, to, btn) {
   if (moi && moi.trim() && moi.trim() !== cu) socket.emit('msg-edit', { id, room, to, text: moi.trim() });
 }
 socket.on('msg-updated', (u) => {
-  document.querySelectorAll(`[data-mid="${u.id}"]`).forEach(el => {
+  document.querySelectorAll('[data-mid]').forEach(el => {
+    if (el.dataset.mid !== String(u.id)) return;
     const span = el.querySelector('.noiDung');
     if (span) span.innerHTML = noiDungTin(u);
     el.querySelectorAll('.tinBtn').forEach(b => b.remove());
@@ -501,7 +601,7 @@ socket.on('msg-updated', (u) => {
   });
   Object.keys(lichSu).forEach(k => {
     lichSu[k] = lichSu[k].map(h => {
-      if (!h.includes(`data-mid="${u.id}"`)) return h;
+      if (!h.includes('data-mid="' + esc(u.id) + '"')) return h;
       const tmp = document.createElement('div'); tmp.innerHTML = h;
       const el = tmp.firstChild;
       const span = el.querySelector('.noiDung');
@@ -524,16 +624,18 @@ function veTinRieng(msg) {
   const ava = anhOk(msg.avatar)
     ? `<img class="avaMini" src="${msg.avatar}">` : `<span>${esc(msg.avatar || '😀')}</span> `;
   const st = msg.status ? ` <span class="stMini">(${esc(msg.status)})</span>` : '';
-  return `<div class="msg ${cls}" data-mid="${msg.id || ''}" data-text="${esc(msg.text || '')}">${ava}<span class="who">${esc(msg.from)}:</span>${st} <span class="noiDung">${noiDungTin(msg)}</span>${gioTin(msg.time)}${nutTin(msg, null)}</div>`;
+  return `<div class="msg ${cls}" data-mid="${esc(msg.id || '')}" data-text="${esc(msg.text || '')}">${ava}<span class="who">${esc(msg.from)}:</span>${st} <span class="noiDung">${noiDungTin(msg)}</span>${gioTin(msg.time)}${nutTin(msg, null)}</div>`;
 }
 function veTinPhong(msg) {
+  if (msg.gameAnnounce)
+    return `<div class="msg sys" style="background:#f3e8fa;border-radius:8px;padding:6px 10px;margin:6px 0;font-weight:bold;color:#7b0099">${esc(msg.text || '')}${gioTin(msg.time)}</div>`;
   const cls = msg.from === me ? 'me' : 'them';
   const ava = anhOk(msg.avatar)
     ? `<img class="avaMini" src="${msg.avatar}">` : `<span>${esc(msg.avatar || '😀')}</span> `;
   const bamDuoc = msg.from !== me
     ? ` class="who clickable" title="Bấm để chat riêng" onclick="moChat(${attrArg(msg.from)})"` : ' class="who"';
   const st = msg.status ? ` <span class="stMini">(${esc(msg.status)})</span>` : '';
-  return `<div class="msg ${cls}" data-mid="${msg.id || ''}" data-text="${esc(msg.text || '')}">${ava}<span${bamDuoc}>${esc(msg.from)}:</span>${st} <span class="noiDung">${noiDungTin(msg)}</span>${gioTin(msg.time)}${nutTin(msg, msg.room)}</div>`;
+  return `<div class="msg ${cls}" data-mid="${esc(msg.id || '')}" data-text="${esc(msg.text || '')}">${ava}<span${bamDuoc}>${esc(msg.from)}:</span>${st} <span class="noiDung">${noiDungTin(msg)}</span>${gioTin(msg.time)}${nutTin(msg, msg.room)}</div>`;
 }
 socket.on('room-chat', (msg) => {
   themTinPhong(msg.room, veTinPhong(msg));
@@ -562,13 +664,15 @@ socket.on('room-buzz', ({ room, from }) => {
 });
 function themTinPhong(room, html) {
   const key = 'room:' + room;
-  (lichSu[key] = lichSu[key] || []).push(html);
+  const arr = lichSu[key] = lichSu[key] || [];
+  arr.push(html);
+  if (arr.length > 200) arr.splice(0, arr.length - 200);
   if (dangPhong === room) {
     document.getElementById('msgs').insertAdjacentHTML('beforeend', html);
     cuonXuong();
   } else {
     chuaDoc[key] = (chuaDoc[key] || 0) + 1;
-    socket.emit('get-rooms');
+    veDanhSachPhong(danhSachPhongCuoi);
   }
 }
 
@@ -689,6 +793,8 @@ function veNutMute() {
   btn.textContent = dangTat ? '🔔 Bật TB' : '🔕 Tắt TB';
   const bb = document.getElementById('blockBtn');
   if (bb) { bb.classList.toggle('hidden', !dangChat); bb.textContent = (dangChat && daChan.includes(dangChat)) ? '✅ Bỏ chặn' : '⛔ Chặn'; }
+  const gb = document.getElementById('gameBtn');
+  if (gb) gb.classList.toggle('hidden', !dangChat);
   const cb = document.getElementById('callBtn');
   if (cb) cb.classList.toggle('hidden', !dangChat);
   const ab = document.getElementById('audioCallBtn');
@@ -733,8 +839,8 @@ function luuHoSo() {
 }
 function xemHoSo(nick) {
   const b = banBe[nick] || {};
-  socket.emit('get-profile', { nick }, (res) => {
-    if (res && res.ok) { b.profile = res.profile; xemHoSoVe(nick); }
+    socket.emit('get-profile', { nick }, (res) => {
+    if (res && res.ok) { b.profile = res.profile; b.gameStats = res.gameStats; xemHoSoVe(nick); }
   });
   xemHoSoVe(nick);
 }
@@ -746,7 +852,12 @@ function xemHoSoVe(nick) {
     (b.status ? `<div class="row">💬 ${esc(b.status)}</div>` : '') +
     `<div class="row"><b>📞 Điện thoại/Zalo:</b> ${pf.phone ? esc(pf.phone) : 'Chưa cập nhật'}</div>` +
     `<div class="row"><b>💼 Nghề nghiệp:</b> ${pf.job ? esc(pf.job) : 'Chưa cập nhật'}</div>` +
-    `<div class="row"><b>📍 Khu vực:</b> ${pf.area ? esc(pf.area) : 'Chưa cập nhật'}</div>`;
+    `<div class="row"><b>📍 Khu vực:</b> ${pf.area ? esc(pf.area) : 'Chưa cập nhật'}</div>` +
+    (b.gameStats ? '<div class="row"><b>🎮 Tỷ số game (thắng-hòa-thua):</b><br>' +
+      Object.keys(TEN_GAME_CLI).map(loai => {
+        const t = b.gameStats[loai] || { win: 0, draw: 0, loss: 0 };
+        return TEN_GAME_CLI[loai] + ': <b>' + t.win + '-' + t.draw + '-' + t.loss + '</b>';
+      }).join(' &nbsp;•&nbsp; ') + '</div>' : '');
   document.getElementById('vpChat').onclick = () => {
     document.getElementById('viewProfile').classList.add('hidden');
     moChat(nick);
@@ -1031,11 +1142,9 @@ socket.on('connect', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !daDangNhapXong) return;
+  // Con ket noi thi trang thai online van dung, khong dang nhap lai
+  // (dang nhap lai lam may chu phat lai lich su + thong bao cho ca phong)
   if (!socket.connected) socket.connect();
-  else {
-    const n = localStorage.getItem('yahoo-nick'), p = localStorage.getItem('yahoo-pass');
-    if (n && p) dangNhapLai(n, p);
-  }
 });
 function dangNhapLai(n, p) {
   socket.emit('login', { nick: n, password: p }, (res) => {
@@ -1175,6 +1284,8 @@ function ketThucGoi(baoBenKia) {
   const nut = document.getElementById('nutNghe'); if (nut) nut.style.display = 'none';
   const hop = document.getElementById('hopVideo');
   if (hop) hop.style.display = 'none';
+  if (typeof hienLoiMoiGameDen === 'function') hienLoiMoiGameDen();
+  if (typeof chayTickerGame === 'function') chayTickerGame(); // het goi: chay ticker da hoan (neu con moi)
 }
 
 async function doiCamera() {
@@ -1261,7 +1372,12 @@ socket.on('call-status', ({ to, online }) => {
 
 socket.on('call-signal', async ({ from, data }) => {
   if (data.type === 'offer') {
-    if (dangGoiVoi || choTraLoi) { // dang trong cuoc goi khac: bao ban, khong chiem man hinh
+    if (dangGoiVoi === from && !choTraLoi) {
+      // Hai ben cung goi nhau mot luc: ben nick nho hon giu cuoc goi cua minh,
+      // ben kia bo cuoc goi di va nghe may, tranh ca hai cung bi bao ban
+      if (String(me) < String(from)) return;
+      ketThucGoi(false);
+    } else if (dangGoiVoi || choTraLoi) { // dang trong cuoc goi khac: bao ban, khong chiem man hinh
       socket.emit('call-signal', { to: from, data: { type: 'busy' } });
       return;
     }
@@ -1275,7 +1391,7 @@ socket.on('call-signal', async ({ from, data }) => {
     thongBaoTinMoi(from, data.kind === 'audio' ? 'đang gọi cho bạn' : 'đang gọi video cho bạn');
     clearTimeout(timerGoi);
     timerGoi = setTimeout(() => { if (choTraLoi) ketThucGoi(false); }, 50000);
-  } else if (data.type === 'answer' && pc) {
+  } else if (data.type === 'answer' && pc && from === dangGoiVoi) {
     clearTimeout(timerGoi); timerGoi = null; tatTiengTut();
     await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
     await apDungIceCho();
@@ -1289,7 +1405,7 @@ socket.on('call-signal', async ({ from, data }) => {
   } else if (data.type === 'busy') {
     if (dangGoiVoi === from) { ketThucGoi(false); alert(from + ' đang bận trong cuộc gọi khác.'); }
   } else if (data.type === 'end') {
-    ketThucGoi(false);
+    if (from === dangGoiVoi || (choTraLoi && from === choTraLoi.from)) ketThucGoi(false);
   }
 });
 
@@ -1305,6 +1421,10 @@ function guiTin() {
       themTin(dangChat, '<div class="msg sys">Không gửi được tin nhắn tới người này.</div>');
     if (res && !res.ok && res.lyDo === 'rejected')
       themTin(dangChat, '<div class="msg sys">Người này đã từ chối yêu cầu chat. Sau 7 ngày bạn mới gửi yêu cầu lại được.</div>');
+    if (res && !res.ok && res.lyDo === 'fast')
+      themTin(dangChat, '<div class="msg sys">⚠️ Gửi nhanh quá, tin vừa rồi chưa gửi được. Chờ một chút rồi gửi lại nhé.</div>');
+    if (res && !res.ok && res.lyDo === 'image')
+      themTin(dangChat, '<div class="msg sys">⚠️ Ảnh không gửi được (định dạng/kích thước không hợp lệ).</div>');
   });
   else return;
   input.value = '';
@@ -1334,7 +1454,7 @@ let ctxAmThanh = null;
 function moKhoaAmThanh() {
   try {
     if (!ctxAmThanh) ctxAmThanh = new (window.AudioContext || window.webkitAudioContext)();
-    if (ctxAmThanh.state === 'suspended') ctxAmThanh.resume();
+    if (ctxAmThanh.state === 'suspended') { const p = ctxAmThanh.resume(); if (p && p.catch) p.catch(() => {}); }
   } catch (e) {}
 }
 // Trinh duyet chi cho phat tieng sau khi nguoi dung da cham/bam vao trang:
@@ -1353,6 +1473,1067 @@ function beep(freq) {
     o.start(); o.stop(ctx.currentTime + 0.3);
   } catch (e) {}
 }
+
+
+// ---------- Game 2 nguoi: co caro + co vua ----------
+// ---------- Engine co vua gon (dung chung may chu + trinh duyet) ----------
+// Ban co 64 o, o 0 = a8 (goc tren trai), o 63 = h1. Quan trang chu hoa.
+function coVuaBanDau() {
+  const hang = 'rnbqkbnr';
+  const b = new Array(64).fill('');
+  for (let c = 0; c < 8; c++) {
+    b[c] = hang[c]; b[8 + c] = 'p'; b[48 + c] = 'P'; b[56 + c] = hang[c].toUpperCase();
+  }
+  return { board: b, turn: 'w', castling: 'KQkq', ep: -1, half: 0 };
+}
+function coVuaTrang(p) { return p && p === p.toUpperCase(); }
+function coVuaBiTanCong(board, sq, boiTrang) {
+  const r = Math.floor(sq / 8), c = sq % 8;
+  // Tot
+  const pr = boiTrang ? r + 1 : r - 1;
+  for (const dc of [-1, 1]) {
+    const pc = c + dc;
+    if (pr >= 0 && pr < 8 && pc >= 0 && pc < 8 && board[pr * 8 + pc] === (boiTrang ? 'P' : 'p')) return true;
+  }
+  // Ma + Vua
+  const nhay = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+  for (const [dr, dc] of nhay) {
+    const rr = r + dr, cc = c + dc;
+    if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && board[rr * 8 + cc] === (boiTrang ? 'N' : 'n')) return true;
+  }
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue;
+    const rr = r + dr, cc = c + dc;
+    if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && board[rr * 8 + cc] === (boiTrang ? 'K' : 'k')) return true;
+  }
+  // Quan truot: xe/hau thang, tuong/hau cheo
+  const huong = [[-1,0,'RQ'],[1,0,'RQ'],[0,-1,'RQ'],[0,1,'RQ'],[-1,-1,'BQ'],[-1,1,'BQ'],[1,-1,'BQ'],[1,1,'BQ']];
+  for (const [dr, dc, loai] of huong) {
+    let rr = r + dr, cc = c + dc;
+    while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+      const p = board[rr * 8 + cc];
+      if (p) {
+        if (coVuaTrang(p) === boiTrang && loai.includes(p.toUpperCase())) return true;
+        break;
+      }
+      rr += dr; cc += dc;
+    }
+  }
+  return false;
+}
+function coVuaNuocTho(st) {
+  const board = st.board, trang = st.turn === 'w', moves = [];
+  const them = (from, to, extra) => moves.push(Object.assign({ from, to }, extra || {}));
+  for (let i = 0; i < 64; i++) {
+    const p = board[i];
+    if (!p || coVuaTrang(p) !== trang) continue;
+    const r = Math.floor(i / 8), c = i % 8, loai = p.toUpperCase();
+    if (loai === 'P') {
+      const dir = trang ? -1 : 1, hangDau = trang ? 6 : 1, hangCuoi = trang ? 0 : 7;
+      const mot = i + dir * 8;
+      if (mot >= 0 && mot < 64 && !board[mot]) {
+        if (Math.floor(mot / 8) === hangCuoi) ['Q','R','B','N'].forEach(x => them(i, mot, { promo: x }));
+        else them(i, mot);
+        const hai = i + dir * 16;
+        if (r === hangDau && !board[hai]) them(i, hai, { double: true });
+      }
+      for (const dc of [-1, 1]) {
+        const cc = c + dc, rr = r + dir;
+        if (cc < 0 || cc > 7 || rr < 0 || rr > 7) continue;
+        const to = rr * 8 + cc, dich = board[to];
+        if (dich && coVuaTrang(dich) !== trang) {
+          if (rr === hangCuoi) ['Q','R','B','N'].forEach(x => them(i, to, { promo: x }));
+          else them(i, to);
+        } else if (to === st.ep) them(i, to, { ep: true });
+      }
+    } else if (loai === 'N' || loai === 'K') {
+      const buoc = loai === 'N'
+        ? [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]
+        : [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+      for (const [dr, dc] of buoc) {
+        const rr = r + dr, cc = c + dc;
+        if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue;
+        const to = rr * 8 + cc;
+        if (!board[to] || coVuaTrang(board[to]) !== trang) them(i, to);
+      }
+      if (loai === 'K') { // Nhap thanh
+        const hangVua = trang ? 60 : 4;
+        if (i === hangVua && !coVuaBiTanCong(board, i, !trang)) {
+          const quyen = trang ? ['K', 'Q'] : ['k', 'q'];
+          // Canh vua: o +1,+2 trong, khong bi chieu, xe o +3
+          if (st.castling.includes(quyen[0]) && board[hangVua + 3] === (trang ? 'R' : 'r')
+              && !board[hangVua + 1] && !board[hangVua + 2]
+              && !coVuaBiTanCong(board, hangVua + 1, !trang) && !coVuaBiTanCong(board, hangVua + 2, !trang))
+            them(i, hangVua + 2, { castle: 'K' });
+          if (st.castling.includes(quyen[1]) && board[hangVua - 4] === (trang ? 'R' : 'r')
+              && !board[hangVua - 1] && !board[hangVua - 2] && !board[hangVua - 3]
+              && !coVuaBiTanCong(board, hangVua - 1, !trang) && !coVuaBiTanCong(board, hangVua - 2, !trang))
+            them(i, hangVua - 2, { castle: 'Q' });
+        }
+      }
+    } else {
+      const huong = loai === 'R' ? [[-1,0],[1,0],[0,-1],[0,1]]
+        : loai === 'B' ? [[-1,-1],[-1,1],[1,-1],[1,1]]
+        : [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+      for (const [dr, dc] of huong) {
+        let rr = r + dr, cc = c + dc;
+        while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+          const to = rr * 8 + cc;
+          if (!board[to]) them(i, to);
+          else { if (coVuaTrang(board[to]) !== trang) them(i, to); break; }
+          rr += dr; cc += dc;
+        }
+      }
+    }
+  }
+  return moves;
+}
+function coVuaDi(st, m) {
+  const board = st.board.slice(), trang = st.turn === 'w';
+  const p = board[m.from], anQuan = !!board[m.to] || !!m.ep;
+  board[m.from] = '';
+  if (m.ep) board[m.to + (trang ? 8 : -8)] = '';
+  board[m.to] = m.promo ? (trang ? m.promo : m.promo.toLowerCase()) : p;
+  if (m.castle === 'K') { board[m.from + 1] = board[m.from + 3]; board[m.from + 3] = ''; }
+  if (m.castle === 'Q') { board[m.from - 1] = board[m.from - 4]; board[m.from - 4] = ''; }
+  let castling = st.castling;
+  if (p === 'K') castling = castling.replace('K', '').replace('Q', '');
+  if (p === 'k') castling = castling.replace('k', '').replace('q', '');
+  const oXe = { 63: 'K', 56: 'Q', 7: 'k', 0: 'q' };
+  if (oXe[m.from]) castling = castling.replace(oXe[m.from], '');
+  if (oXe[m.to]) castling = castling.replace(oXe[m.to], '');
+  return { board, turn: trang ? 'b' : 'w', castling,
+           ep: m.double ? (m.from + m.to) / 2 : -1,
+           half: (p.toUpperCase() === 'P' || anQuan) ? 0 : (st.half || 0) + 1 };
+}
+function coVuaDangChieu(st) {
+  const vua = st.board.indexOf(st.turn === 'w' ? 'K' : 'k');
+  return vua >= 0 && coVuaBiTanCong(st.board, vua, st.turn !== 'w');
+}
+function coVuaNuocHopLe(st) {
+  return coVuaNuocTho(st).filter(m => {
+    const sau = coVuaDi(st, m);
+    const vua = sau.board.indexOf(st.turn === 'w' ? 'K' : 'k');
+    return vua >= 0 && !coVuaBiTanCong(sau.board, vua, st.turn !== 'w');
+  });
+}
+function coVuaHetQuanAn(st) { // hoa do khong du quan chieu het (K vs K, K+minor vs K)
+  const con = st.board.filter(p => p && p.toUpperCase() !== 'K');
+  if (!con.length) return true;
+  if (con.length === 1 && 'BN'.includes(con[0].toUpperCase())) return true;
+  return false;
+}
+// Tra ve: null (dang choi) | { ketQua:'checkmate'|'stalemate'|'draw', thang:'w'|'b'|null }
+function coVuaKetThuc(st) {
+  const hopLe = coVuaNuocHopLe(st);
+  if (!hopLe.length) {
+    if (coVuaDangChieu(st)) return { ketQua: 'checkmate', thang: st.turn === 'w' ? 'b' : 'w' };
+    return { ketQua: 'stalemate', thang: null };
+  }
+  if ((st.half || 0) >= 100 || coVuaHetQuanAn(st)) return { ketQua: 'draw', thang: null };
+  return null;
+}
+
+// ---------- Engine co tuong gon (dung chung may chu + trinh duyet) ----------
+// Ban 9 cot x 10 hang, o = hang*9+cot, hang 0 = ben Den (tren), hang 9 = ben Do (duoi).
+// Quan Do chu hoa, Den chu thuong: K Tuong, A Si, B Tuong(voi), N Ma, R Xe, C Phao, P Tot.
+function coTuongBanDau() {
+  const b = new Array(90).fill('');
+  const hang = 'rnbakabnr';
+  for (let c = 0; c < 9; c++) { b[c] = hang[c]; b[81 + c] = hang[c].toUpperCase(); }
+  b[2 * 9 + 1] = 'c'; b[2 * 9 + 7] = 'c'; b[7 * 9 + 1] = 'C'; b[7 * 9 + 7] = 'C';
+  for (const c of [0, 2, 4, 6, 8]) { b[3 * 9 + c] = 'p'; b[6 * 9 + c] = 'P'; }
+  return { board: b, turn: 'r' };
+}
+function coTuongDo(p) { return p && p === p.toUpperCase(); }
+function coTuongNuocTho(st) {
+  const board = st.board, doDi = st.turn === 'r', moves = [];
+  const trong = (r, c) => r >= 0 && r < 10 && c >= 0 && c < 9;
+  const them = (from, r, c) => {
+    if (!trong(r, c)) return false;
+    const to = r * 9 + c, dich = board[to];
+    if (!dich) { moves.push({ from, to }); return true; }
+    if (coTuongDo(dich) !== doDi) moves.push({ from, to });
+    return false;
+  };
+  for (let i = 0; i < 90; i++) {
+    const p = board[i];
+    if (!p || coTuongDo(p) !== doDi) continue;
+    const r = Math.floor(i / 9), c = i % 9, loai = p.toUpperCase();
+    const cung = (rr, cc) => cc >= 3 && cc <= 5 && (doDi ? (rr >= 7 && rr <= 9) : (rr >= 0 && rr <= 2));
+    if (loai === 'K') {
+      for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]])
+        if (cung(r + dr, c + dc)) them(i, r + dr, c + dc);
+      // Tuong bay: hai Tuong doi mat tren cung cot, khong quan chan -> an thang
+      const dir = doDi ? -1 : 1;
+      let rr = r + dir;
+      while (trong(rr, c)) {
+        const q = board[rr * 9 + c];
+        if (q) { if (q.toUpperCase() === 'K' && coTuongDo(q) !== doDi) moves.push({ from: i, to: rr * 9 + c }); break; }
+        rr += dir;
+      }
+    } else if (loai === 'A') {
+      for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]])
+        if (cung(r + dr, c + dc)) them(i, r + dr, c + dc);
+    } else if (loai === 'B') {
+      for (const [dr, dc] of [[-2,-2],[-2,2],[2,-2],[2,2]]) {
+        const rr = r + dr, cc = c + dc;
+        if (!trong(rr, cc)) continue;
+        if (doDi ? rr < 5 : rr > 4) continue; // khong qua song
+        if (board[(r + dr / 2) * 9 + (c + dc / 2)]) continue; // can mat tuong
+        them(i, rr, cc);
+      }
+    } else if (loai === 'N') {
+      const nhay = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+      for (const [dr, dc] of nhay) {
+        const chanR = Math.abs(dr) === 2 ? r + dr / 2 : r;
+        const chanC = Math.abs(dc) === 2 ? c + dc / 2 : c;
+        if (trong(chanR, chanC) && board[chanR * 9 + chanC]) continue; // can chan ma
+        them(i, r + dr, c + dc);
+      }
+    } else if (loai === 'R' || loai === 'C') {
+      for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        let rr = r + dr, cc = c + dc, ngoi = 0; // ngoi = so quan lam ngoi cho phao
+        while (trong(rr, cc)) {
+          const dich = board[rr * 9 + cc];
+          if (loai === 'R') {
+            if (!them(i, rr, cc)) break;
+          } else if (!ngoi) {
+            if (!dich) moves.push({ from: i, to: rr * 9 + cc });
+            else ngoi = 1;
+          } else if (dich) {
+            if (coTuongDo(dich) !== doDi) moves.push({ from: i, to: rr * 9 + cc });
+            break;
+          }
+          rr += dr; cc += dc;
+        }
+      }
+    } else if (loai === 'P') {
+      const dir = doDi ? -1 : 1;
+      them(i, r + dir, c);
+      const quaSong = doDi ? r <= 4 : r >= 5;
+      if (quaSong) { them(i, r, c - 1); them(i, r, c + 1); }
+    }
+  }
+  return moves;
+}
+function coTuongDi(st, m) {
+  const board = st.board.slice();
+  board[m.to] = board[m.from]; board[m.from] = '';
+  return { board, turn: st.turn === 'r' ? 'b' : 'r' };
+}
+function coTuongDangChieu(st) {
+  // Tuong cua ben sap di co bi ben kia tan cong khong (ke ca tuong bay)
+  const tuong = st.board.indexOf(st.turn === 'r' ? 'K' : 'k');
+  if (tuong < 0) return true;
+  const doi = { board: st.board, turn: st.turn === 'r' ? 'b' : 'r' };
+  return coTuongNuocTho(doi).some(m => m.to === tuong);
+}
+function coTuongNuocHopLe(st) {
+  return coTuongNuocTho(st).filter(m => {
+    if (st.board[m.to] && st.board[m.to].toUpperCase() === 'K') return false; // khong an Tuong truc tiep
+    const sau = coTuongDi(st, m);
+    // Sau khi di, Tuong cua minh khong duoc bi tan cong (gom ca doi mat Tuong)
+    const gia = { board: sau.board, turn: st.turn };
+    return !coTuongDangChieu(gia);
+  });
+}
+// Het nuoc di hop le = thua (ca chieu het lan het nuoc trong co tuong)
+function coTuongKetThuc(st) {
+  if (coTuongNuocHopLe(st).length) return null;
+  return { ketQua: coTuongDangChieu(st) ? 'checkmate' : 'stalemate',
+           thang: st.turn === 'r' ? 'b' : 'r' };
+}
+
+// ---------- Engine bi-a 8 bong gon (dung chung may chu + trinh duyet) ----------
+// Mat ban logic 1000x500, ban kinh bi 14, lo o 4 goc + giua 2 canh dai.
+const BIA_W = 1000, BIA_H = 500, BIA_R = 14;
+const BIA_LO = [[0,0],[500,0],[1000,0],[0,500],[500,500],[1000,500]];
+function biaXepBanDau() {
+  const balls = [{ n: 0, x: 250, y: 250, vx: 0, vy: 0, pocketed: false }];
+  // Tam giac chuan: dinh 1, bi 8 o giua hang 3, hai goc hang cuoi mot tron mot soc
+  const thuTu = [[1], [9, 2], [10, 8, 3], [11, 4, 12, 5], [6, 13, 14, 15, 7]];
+  const dx = BIA_R * 2 * 0.87, dy = BIA_R * 2 + 0.5;
+  thuTu.forEach((hang, ri) => {
+    hang.forEach((n, ci) => {
+      balls.push({ n, x: 700 + ri * dx, y: 250 + (ci - ri / 2) * dy, vx: 0, vy: 0, pocketed: false });
+    });
+  });
+  return balls.sort((a, b) => a.n - b.n);
+}
+function biaTrangThaiDau() {
+  return { balls: biaXepBanDau(), groups: { p1: null, p2: null },
+           ballInHand: false, shotId: 0, lastShot: null, msg: 'Phá bóng! Kéo để ngắm và chỉnh lực, rồi bấm Đánh.' };
+}
+// Mot buoc vat ly dt giay. ev gom su kien cua ca cu danh.
+function biaBuoc(balls, dt, ev) {
+  const maSat = 150; // giam toc don vi/giay^2
+  for (const b of balls) {
+    if (b.pocketed) continue;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    const toc = Math.hypot(b.vx, b.vy);
+    if (toc > 0) {
+      const moi = Math.max(0, toc - maSat * dt);
+      b.vx *= moi / toc; b.vy *= moi / toc;
+      if (moi < 4) { b.vx = 0; b.vy = 0; }
+    }
+  }
+  // Vao lo?
+  for (const b of balls) {
+    if (b.pocketed) continue;
+    for (const [lx, ly] of BIA_LO) {
+      const banKinhLo = (lx === 500) ? 30 : 34;
+      if (Math.hypot(b.x - lx, b.y - ly) < banKinhLo) {
+        b.pocketed = true; b.vx = 0; b.vy = 0;
+        if (ev && !ev.pocketed.includes(b.n)) ev.pocketed.push(b.n);
+        break;
+      }
+    }
+  }
+  // Cham thanh ban
+  for (const b of balls) {
+    if (b.pocketed) continue;
+    if (b.x < BIA_R) { b.x = BIA_R; if (b.vx < 0) { b.vx = -b.vx * 0.85; if (ev) { ev.rail = true; if (ev.firstContact) ev.railAfterContact = true; } } }
+    if (b.x > BIA_W - BIA_R) { b.x = BIA_W - BIA_R; if (b.vx > 0) { b.vx = -b.vx * 0.85; if (ev) { ev.rail = true; if (ev.firstContact) ev.railAfterContact = true; } } }
+    if (b.y < BIA_R) { b.y = BIA_R; if (b.vy < 0) { b.vy = -b.vy * 0.85; if (ev) { ev.rail = true; if (ev.firstContact) ev.railAfterContact = true; } } }
+    if (b.y > BIA_H - BIA_R) { b.y = BIA_H - BIA_R; if (b.vy > 0) { b.vy = -b.vy * 0.85; if (ev) { ev.rail = true; if (ev.firstContact) ev.railAfterContact = true; } } }
+  }
+  // Bi cham bi (dan hoi, cung khoi luong)
+  for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+    const a = balls[i], b = balls[j];
+    if (a.pocketed || b.pocketed) continue;
+    let dx = b.x - a.x, dy = b.y - a.y;
+    const d2 = dx * dx + dy * dy, min = BIA_R * 2;
+    if (d2 >= min * min || d2 === 0) continue;
+    const d = Math.sqrt(d2); dx /= d; dy /= d;
+    const chong = (min - d) / 2;
+    a.x -= dx * chong; a.y -= dy * chong;
+    b.x += dx * chong; b.y += dy * chong;
+    const van = (b.vx - a.vx) * dx + (b.vy - a.vy) * dy;
+    if (van >= 0) continue;
+    const xung = -van * 0.96;
+    a.vx -= xung * dx; a.vy -= xung * dy;
+    b.vx += xung * dx; b.vy += xung * dy;
+    if (ev && !ev.firstContact && (a.n === 0 || b.n === 0))
+      ev.firstContact = a.n === 0 ? b.n : a.n;
+  }
+}
+function biaDangChay(balls) {
+  return balls.some(b => !b.pocketed && (b.vx !== 0 || b.vy !== 0));
+}
+// Mo phong tron mot cu danh tu trang thai balls (khong sua ban goc).
+// Tra ve { balls: trang thai cuoi, ev: su kien }
+function biaMoPhong(ballsGoc, angle, power, cuePos) {
+  const balls = ballsGoc.map(b => ({ ...b, vx: 0, vy: 0 }));
+  const cue = balls.find(b => b.n === 0);
+  if (cuePos) { cue.x = cuePos.x; cue.y = cuePos.y; cue.pocketed = false; }
+  const toc = 250 + Math.max(0, Math.min(1, power)) * 1250;
+  cue.vx = Math.cos(angle) * toc; cue.vy = Math.sin(angle) * toc;
+  const ev = { pocketed: [], firstContact: null, rail: false, railAfterContact: false };
+  const dt = 1 / 480;
+  for (let buoc = 0; buoc < 480 * 25 && biaDangChay(balls); buoc++) biaBuoc(balls, dt, ev);
+  balls.forEach(b => { b.vx = 0; b.vy = 0; });
+  return { balls, ev };
+}
+function biaNhomCua(n) { return n >= 1 && n <= 7 ? 'solid' : (n >= 9 && n <= 15 ? 'stripe' : null); }
+function biaConBiNhom(balls, nhom) {
+  return balls.some(b => !b.pocketed && biaNhomCua(b.n) === nhom);
+}
+// Ap dung luat sau cu danh. pool = trang thai truoc, benDanh = 'p1'|'p2', kq = biaMoPhong().
+// Tra ve { pool: trang thai moi, tiepLuot: bool, thang: 'p1'|'p2'|null, reason, msg }
+function biaApDungLuat(pool, benDanh, kq) {
+  const benKia = benDanh === 'p1' ? 'p2' : 'p1';
+  const moi = { balls: kq.balls, groups: { ...pool.groups },
+                ballInHand: false, shotId: pool.shotId + 1, lastShot: pool.lastShot, msg: '' };
+  const ev = kq.ev;
+  const vaoLo = ev.pocketed.filter(n => n !== 0);
+  const scratch = ev.pocketed.includes(0);
+  const nhomToi = pool.groups[benDanh];
+  const daSachNhomTruoc = nhomToi && !biaConBiNhom(pool.balls, nhomToi);
+  // Bi 8 vao lo: phai sach nhom tu truoc va khong scratch moi thang
+  if (vaoLo.includes(8)) {
+    if (daSachNhomTruoc && !scratch)
+      return { pool: moi, tiepLuot: false, thang: benDanh, reason: 'pool-eight',
+               msg: 'Bi 8 vào lỗ đúng lúc!' };
+    return { pool: moi, tiepLuot: false, thang: benKia, reason: 'pool-early-eight',
+             msg: scratch ? 'Bi trắng và bi 8 cùng vào lỗ!' : 'Bi 8 vào lỗ quá sớm!' };
+  }
+  // Xac dinh nhom khi ban dang mo va co bi vao lo
+  if (!nhomToi && vaoLo.length) {
+    const nhom = biaNhomCua(vaoLo[0]);
+    if (nhom) { moi.groups[benDanh] = nhom; moi.groups[benKia] = nhom === 'solid' ? 'stripe' : 'solid'; }
+  }
+  // Pham loi
+  let loi = null;
+  if (scratch) loi = 'Bi trắng vào lỗ';
+  else if (!ev.firstContact) loi = 'Không chạm bi nào';
+  else if (nhomToi && !daSachNhomTruoc && biaNhomCua(ev.firstContact) !== nhomToi)
+    loi = 'Chạm bi đối thủ trước';
+  else if (daSachNhomTruoc && ev.firstContact !== 8) loi = 'Phải chạm bi 8 trước';
+  else if (!nhomToi && ev.firstContact === 8) loi = 'Chạm bi 8 trước khi chia nhóm';
+  else if (!vaoLo.length && !ev.railAfterContact) loi = 'Không bi nào chạm thành sau khi chạm';
+  const nhomSau = moi.groups[benDanh];
+  const vaoBiCuaMinh = vaoLo.some(n => !nhomSau || biaNhomCua(n) === nhomSau);
+  if (loi) {
+    moi.ballInHand = true;
+    moi.msg = 'Phạm lỗi: ' + loi + '. Đối thủ được đặt bi trắng tùy ý.';
+    return { pool: moi, tiepLuot: false, thang: null, reason: null, msg: moi.msg };
+  }
+  if (vaoBiCuaMinh) {
+    moi.msg = 'Vào lỗ bi ' + vaoLo.join(', ') + '! Đánh tiếp.';
+    return { pool: moi, tiepLuot: true, thang: null, reason: null, msg: moi.msg };
+  }
+  moi.msg = vaoLo.length ? 'Bi đối thủ vào lỗ, mất lượt.' : 'Không vào bi nào, đổi lượt.';
+  return { pool: moi, tiepLuot: false, thang: null, reason: null, msg: moi.msg };
+}
+
+const TEN_GAME_CLI = { caro: 'Cờ caro', chess: 'Cờ vua', xiangqi: 'Cờ tướng', pool: 'Bi-a' };
+let gameState = null;      // trang thai van tu may chu
+let gameDoiThu = null;
+let gameBanDangMo = false;
+let gameOChon = -1;        // o co vua dang chon
+let gameNuocChoPhongCap = null;
+let loiMoiGameDen = null;  // { from, type }
+let dangChoMoiGame = null; // { to, type }
+let timerMoiGame = null;
+let bxhDuLieu = null, bxhLoaiDangXem = 'caro';
+// ----- Dong chu chay ngang thong bao ket qua game -----
+let hangTicker = [], tickerDangChay = false, tickerDaDong = false;
+socket.on('game-ticker', ({ text, time }) => {
+  if (!text || tickerDaDong || !me) return;
+  if (hangTicker.length >= 5) return; // tranh hang doi chu chay keo dai khi nhieu van ket thuc cung luc
+  hangTicker.push({ text: String(text).slice(0, 200), time: time || Date.now() });
+  chayTickerGame();
+});
+function dongTickerGame() {
+  tickerDaDong = true; hangTicker = []; tickerDangChay = false;
+  document.getElementById('gameTicker').classList.add('hidden');
+  document.body.classList.remove('coTicker');
+}
+function chayTickerGame() {
+  if (tickerDangChay || tickerDaDong) return;
+  // TUYET DOI khong hien ticker khi dang do chuong/dang goi: hoan lai,
+  // ketThucGoi() se goi lai ham nay; tin qua 5 phut thi bo.
+  if (dangGoiVoi || choTraLoi) return;
+  hangTicker = hangTicker.filter(t => Date.now() - t.time < 5 * 60 * 1000);
+  const tin = hangTicker.shift();
+  const hop = document.getElementById('gameTicker');
+  if (!tin) { hop.classList.add('hidden'); document.body.classList.remove('coTicker'); return; }
+  tickerDangChay = true;
+  const chu = document.getElementById('gameTickerChu');
+  chu.textContent = tin.text;
+  hop.classList.remove('hidden');
+  document.body.classList.add('coTicker');
+  const rongHop = hop.clientWidth, rongChu = chu.scrollWidth;
+  const quangDuong = rongHop + rongChu;
+  const thoiGian = quangDuong / 70; // ~70px/giay, de doc
+  chu.style.transition = 'none';
+  chu.style.transform = 'translateX(' + rongHop + 'px)';
+  void chu.offsetWidth;
+  chu.style.transition = 'transform ' + thoiGian + 's linear';
+  chu.style.transform = 'translateX(' + (-rongChu - 40) + 'px)';
+  let xong = false;
+  const ketThuc = () => {
+    if (xong) return; xong = true;
+    chu.removeEventListener('transitionend', ketThuc);
+    tickerDangChay = false;
+    chayTickerGame(); // tin tiep theo trong hang doi, het thi an
+  };
+  chu.addEventListener('transitionend', ketThuc);
+  setTimeout(ketThuc, thoiGian * 1000 + 800); // phong transitionend khong ban
+}
+function moBangXepHang() {
+  document.getElementById('bxhBox').classList.remove('hidden');
+  document.getElementById('bxhNoiDung').textContent = 'Đang tải...';
+  socket.emit('game-leaderboard', (res) => {
+    if (!res || !res.ok) { document.getElementById('bxhNoiDung').textContent = 'Không tải được bảng xếp hạng, thử lại sau.'; return; }
+    bxhDuLieu = res.bxh;
+    veBangXepHang();
+  });
+}
+function veBangXepHang() {
+  document.getElementById('bxhTab').innerHTML = Object.keys(TEN_GAME_CLI).map(loai =>
+    `<button class="${loai === bxhLoaiDangXem ? 'dangChon' : ''}" onclick="bxhLoaiDangXem='${loai}';veBangXepHang()">${TEN_GAME_CLI[loai]}</button>`).join('');
+  const ds = (bxhDuLieu && bxhDuLieu[bxhLoaiDangXem]) || [];
+  if (!ds.length) {
+    document.getElementById('bxhNoiDung').innerHTML = '<p>Chưa ai chơi ' + TEN_GAME_CLI[bxhLoaiDangXem] + ' cả. Mời bạn bè đấu một ván để lên bảng nhé! 🎮</p>';
+    return;
+  }
+  const huyChuong = ['🥇', '🥈', '🥉'];
+  document.getElementById('bxhNoiDung').innerHTML =
+    '<table class="bxhBang"><tr><th>Hạng</th><th style="text-align:left">Người chơi</th><th>Thắng</th><th>Hòa</th><th>Thua</th></tr>'
+    + ds.map((x, i) => {
+        const ava = anhOk(x.avatar) ? `<img src="${x.avatar}">` : esc(x.avatar || '😀');
+        return `<tr class="${x.nick === me ? 'toi' : ''}"><td>${huyChuong[i] || (i + 1)}</td>`
+          + `<td class="nick"><span class="bxhAva">${ava}</span> ${esc(x.nick)}${x.nick === me ? ' (bạn)' : ''}</td>`
+          + `<td><b>${x.win}</b></td><td>${x.draw}</td><td>${x.loss}</td></tr>`;
+      }).join('')
+    + '</table>';
+}
+
+function moMenuGame() {
+  if (!dangChat) return;
+  // Dang co van chua ket thuc voi nguoi nay thi mo lai ban co
+  if (gameState && !gameState.over && gameDoiThu === dangChat) { moBanGame(); return; }
+  document.getElementById('gameMenu').classList.remove('hidden');
+}
+function moiChoiGame(type) {
+  document.getElementById('gameMenu').classList.add('hidden');
+  if (!dangChat) return;
+  const to = dangChat;
+  socket.emit('game-invite', { to, type }, (res) => {
+    if (!res || !res.ok) { alert((res && res.error) || 'Không gửi được lời mời chơi game'); return; }
+    dangChoMoiGame = { to, type };
+    document.getElementById('gameInviteText').textContent =
+      '🎮 Đã mời ' + to + ' chơi ' + TEN_GAME_CLI[type]
+      + (res.offline ? ' (' + to + ' đang offline, đã gửi thông báo — họ mở app trong 60 giây là thấy lời mời)' : ', đang chờ trả lời...')
+      + ' (hết hạn sau 60 giây)';
+    document.getElementById('gameInviteNut').classList.add('hidden');
+    document.getElementById('gameChoNut').classList.remove('hidden');
+    document.getElementById('gameInviteBox').classList.remove('hidden');
+    beep(880);
+  });
+}
+function huyMoiGame() {
+  if (dangChoMoiGame) socket.emit('game-cancel-invite', { to: dangChoMoiGame.to });
+  dangChoMoiGame = null;
+  document.getElementById('gameInviteBox').classList.add('hidden');
+}
+function traLoiMoiGame(dongY) {
+  const m = loiMoiGameDen;
+  loiMoiGameDen = null;
+  clearTimeout(timerMoiGame);
+  document.getElementById('gameInviteBox').classList.add('hidden');
+  if (!m) return;
+  if (dongY) {
+    socket.emit('game-accept', { from: m.from }, (res) => {
+      if (res && !res.ok) alert(res.error || 'Lời mời đã hết hạn');
+    });
+  } else socket.emit('game-decline', { from: m.from });
+}
+function hienLoiMoiGameDen() {
+  if (!loiMoiGameDen || dangGoiVoi || choTraLoi) return; // dang goi: cho xong cuoc goi
+  if (loiMoiGameDen.hetHan && Date.now() > loiMoiGameDen.hetHan) { loiMoiGameDen = null; return; }
+  document.getElementById('gameInviteText').textContent =
+    '🎮 ' + loiMoiGameDen.from + ' mời bạn chơi ' + TEN_GAME_CLI[loiMoiGameDen.type];
+  document.getElementById('gameInviteNut').classList.remove('hidden');
+  document.getElementById('gameChoNut').classList.add('hidden');
+  document.getElementById('gameInviteBox').classList.remove('hidden');
+}
+socket.on('game-invite', ({ from, type, conLai }) => {
+  const han = conLai && conLai > 0 ? conLai : 60000;
+  loiMoiGameDen = { from, type, hetHan: Date.now() + han };
+  if (!dangGoiVoi && !choTraLoi) {
+    beep(988); setTimeout(() => beep(988), 250);
+    if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+  }
+  hienLoiMoiGameDen();
+  clearTimeout(timerMoiGame);
+  timerMoiGame = setTimeout(() => {
+    if (loiMoiGameDen && loiMoiGameDen.from === from) {
+      loiMoiGameDen = null;
+      document.getElementById('gameInviteBox').classList.add('hidden');
+    }
+  }, han);
+});
+socket.on('game-declined', ({ from, type }) => {
+  if (dangChoMoiGame && dangChoMoiGame.to === from) {
+    dangChoMoiGame = null;
+    document.getElementById('gameInviteBox').classList.add('hidden');
+    alert(from + ' đã từ chối chơi ' + TEN_GAME_CLI[type] + ' lúc này.');
+  }
+});
+socket.on('game-invite-expired', ({ from, to, type }) => {
+  if (dangChoMoiGame && dangChoMoiGame.to === to) {
+    dangChoMoiGame = null;
+    document.getElementById('gameInviteBox').classList.add('hidden');
+    themTin(to, '<div class="msg sys">🎮 Lời mời chơi ' + TEN_GAME_CLI[type] + ' đã hết hạn (60 giây).</div>');
+  }
+  if (loiMoiGameDen && loiMoiGameDen.from === from) {
+    loiMoiGameDen = null;
+    document.getElementById('gameInviteBox').classList.add('hidden');
+  }
+});
+socket.on('game-draw-offer', ({ from }) => {
+  beep(784);
+  themTin(from, '<div class="msg sys">🤝 ' + esc(from) + ' xin hòa. Mở bàn game để đồng ý hoặc chơi tiếp.</div>');
+  veTrangThaiGame();
+});
+socket.on('game-draw-declined', ({ from }) => {
+  themTin(from, '<div class="msg sys">🤝 ' + esc(from) + ' không đồng ý hòa, chơi tiếp!</div>');
+});
+socket.on('game-rematch-request', ({ from, type }) => {
+  beep(988);
+  themTin(from, '<div class="msg sys">🔁 ' + esc(from) + ' muốn chơi lại ' + TEN_GAME_CLI[type] + '. Mở bàn game và bấm Chơi lại để bắt đầu ván mới.</div>');
+  if (!gameBanDangMo) moBanGame();
+});
+socket.on('game-opponent-offline', ({ nick, giay }) => {
+  themTin(nick, '<div class="msg sys">🎮 ' + esc(nick) + ' vừa mất kết nối. Chờ ' + giay + ' giây, không vào lại sẽ bị xử thua.</div>');
+  veTrangThaiGame('⏳ ' + nick + ' mất kết nối, đang chờ vào lại...');
+});
+socket.on('game-opponent-online', ({ nick }) => {
+  themTin(nick, '<div class="msg sys">🎮 ' + esc(nick) + ' đã vào lại, chơi tiếp!</div>');
+  veTrangThaiGame();
+});
+
+socket.on('game-state', (st) => {
+  const doiThu = Object.values(st.players).find(n => n !== me);
+  if (st.type === 'pool' && poolAnim.running && st.pool.lastShot && st.pool.lastShot.by === me) {
+    gameState = st; gameDoiThu = doiThu; // hoat hinh xong se ve trang thai cuoi + beep
+    return;
+  }
+  // Bi-a: doi thu vua danh -> chuan bi phat lai hoat hinh tu trang thai truoc cu danh
+  let poolPhatLai = null;
+  if (st.type === 'pool' && st.pool.lastShot && st.pool.lastShot.by !== me
+      && st.pool.lastShot.shotId !== poolShotDaXem) {
+    poolShotDaXem = st.pool.lastShot.shotId;
+    poolPhatLai = st.pool.lastShot;
+    poolAnim = { running: true, balls: poolPhatLai.prevBalls.map(b => ({ ...b, vx: 0, vy: 0 })) };
+  }
+  if (st.type === 'pool' && !poolAnim.running) poolCueDat = null;
+  if (st.type === 'pool' && st.pool.shotId === 0) { poolShotDaXem = 0; poolCueDat = null; }
+  const vanMoi = !gameState || gameState.over !== st.over && !st.over
+    || JSON.stringify(gameState.players) !== JSON.stringify(st.players);
+  gameState = st;
+  gameDoiThu = doiThu;
+  gameOChon = -1;
+  gameNuocChoPhongCap = null;
+  document.getElementById('gamePhongCap').classList.add('hidden');
+  if (dangChoMoiGame && dangChoMoiGame.to === doiThu) {
+    dangChoMoiGame = null;
+    document.getElementById('gameInviteBox').classList.add('hidden');
+  }
+  const khoiPhucCu = st.khoiPhuc && st.over && !(st.rematchBy && st.rematchBy !== me);
+  if (khoiPhucCu) { /* van cu luc login lai: giu trang thai, khong tu bat ban */ }
+  else if (gameBanDangMo || vanMoi || st.over) moBanGame();
+  else if (poolPhatLai) moBanGame();
+  else if (!st.khoiPhuc) {
+    themTin(doiThu, '<div class="msg sys">🎮 ' + esc(doiThu) + ' vừa đi một nước. Bấm nút 🎮 trên đầu cuộc chat để xem bàn.</div>');
+    beep(784);
+  }
+  if (poolPhatLai) {
+    poolChayHoatHinh(poolPhatLai.prevBalls, poolPhatLai.angle, poolPhatLai.power, poolPhatLai.cuePos, () => {
+      veBanGame(); // chot trang thai cuoi tu may chu
+      if (gameState && gameState.over) beep(gameState.winner === me ? 1318 : 392);
+      else if (gameState && gameState.turnNick === me) beep(784);
+    });
+  } else if (st.khoiPhuc) { /* khong beep luc khoi phuc */ }
+  else if (st.over) { beep(st.winner === me ? 1318 : 392); }
+  else if (st.turnNick === me) beep(784);
+});
+
+function moBanGame() {
+  if (!gameState) return;
+  gameBanDangMo = true;
+  document.getElementById('gameBox').classList.remove('hidden');
+  veBanGame();
+}
+function dongBanGame() {
+  gameBanDangMo = false;
+  document.getElementById('gameBox').classList.add('hidden');
+}
+function benCuaToi() {
+  if (!gameState) return null;
+  return Object.keys(gameState.players).find(k => gameState.players[k] === me);
+}
+function veTrangThaiGame(ghiDe) {
+  const el = document.getElementById('gameTrangThai');
+  if (!gameState) { el.textContent = ghiDe || ''; return; }
+  if (ghiDe) { el.textContent = ghiDe; return; }
+  const st = gameState, ben = benCuaToi();
+  const elTySo = document.getElementById('gameTySo');
+  if (elTySo) {
+    if (st.tySo) {
+      const [na, nb] = Object.values(st.players);
+      const ta = st.tySo.stats[na] || { win: 0, draw: 0, loss: 0 };
+      const tb = st.tySo.stats[nb] || { win: 0, draw: 0, loss: 0 };
+      elTySo.innerHTML = '🏆 ' + esc(na) + ' <b>' + ta.win + '-' + ta.draw + '-' + ta.loss + '</b>'
+        + ' &nbsp;•&nbsp; ' + esc(nb) + ' <b>' + tb.win + '-' + tb.draw + '-' + tb.loss + '</b>'
+        + '<br>Đối đầu: <b>' + (st.tySo.h2h[na] || 0) + ' - ' + (st.tySo.h2h[nb] || 0) + '</b>'
+        + (st.tySo.h2h.draw ? ' (hòa ' + st.tySo.h2h.draw + ')' : '')
+        + ' <small>(thắng-hòa-thua)</small>';
+    } else elTySo.innerHTML = '';
+  }
+  const tenBen = st.type === 'caro' ? 'quân ' + ben
+    : st.type === 'chess' ? (ben === 'w' ? 'quân Trắng' : 'quân Đen')
+    : st.type === 'xiangqi' ? (ben === 'r' ? 'quân Đỏ' : 'quân Đen')
+    : (st.pool.groups[ben] === 'solid' ? 'bi trơn 1–7' : st.pool.groups[ben] === 'stripe' ? 'bi sọc 9–15' : 'chưa chia nhóm');
+  if (st.over) {
+    let txt;
+    if (st.draw) txt = '<span class="thang">🤝 Hòa!</span>';
+    else if (st.winner === me) txt = '<span class="thang">🏆 Bạn thắng!</span>';
+    else txt = '<span class="thua">😢 ' + esc(st.winner) + ' thắng</span>';
+    const lyDo = { five: 'đủ 5 quân liên tiếp', checkmate: 'chiếu hết', stalemate: 'hết nước đi hợp lệ',
+                   resign: 'đối thủ xin thua', disconnect: 'đối thủ mất kết nối quá lâu',
+                   'draw-agree': 'hai bên thỏa thuận hòa', full: 'bàn đã đầy', draw: 'không đủ quân chiếu hết / 50 nước',
+                   'pool-eight': 'đưa bi 8 vào lỗ đúng lúc', 'pool-early-eight': 'bi 8 vào lỗ quá sớm hoặc phạm lỗi với bi 8' }[st.reason];
+    el.innerHTML = txt + (lyDo ? '<br><small>(' + lyDo + ')</small>' : '')
+      + (st.rematchBy && st.rematchBy !== me ? '<br>🔁 ' + esc(st.rematchBy) + ' muốn chơi lại — bấm Chơi lại!' : '')
+      + (st.rematchBy === me ? '<br>⏳ Đang chờ đối thủ đồng ý chơi lại...' : '');
+  } else if (st.drawOfferBy && st.drawOfferBy !== me) {
+    el.innerHTML = '🤝 ' + esc(st.drawOfferBy) + ' xin hòa. '
+      + '<button onclick="xinHoaGame()" style="background:#2e9e4f;color:#fff;border:0;border-radius:6px;padding:5px 12px;font-weight:bold;cursor:pointer">Đồng ý hòa</button> '
+      + '<button onclick="tuChoiHoaGame()" style="background:#eee;border:0;border-radius:6px;padding:5px 12px;font-weight:bold;cursor:pointer">Chơi tiếp</button>';
+  } else {
+    const luot = st.turnNick === me ? '👉 Lượt của bạn' : '⏳ Lượt của ' + esc(st.turnNick);
+    const chieu = st.check ? ' — ⚠️ ' + (st.check === ben ? 'Bạn đang bị chiếu!' : 'Đối thủ đang bị chiếu!') : '';
+    el.innerHTML = (st.type === 'pool' ? 'Bạn đánh ' : 'Bạn cầm ') + tenBen + ' • ' + luot + chieu
+      + (st.type === 'pool' && st.pool.msg ? '<br><small>' + esc(st.pool.msg) + '</small>' : '')
+      + (st.type === 'pool' && st.turnNick === me && (st.pool.ballInHand || st.pool.balls[0].pocketed)
+          ? '<br><small>🎱 Bạn được đặt bi trắng tùy ý.</small>' : '')
+      + (st.drawOfferBy === me ? '<br><small>Đã gửi lời xin hòa, chờ đối thủ...</small>' : '');
+  }
+  document.getElementById('gameHoaBtn').classList.toggle('hidden', st.over);
+  document.getElementById('gameThuaBtn').classList.toggle('hidden', st.over);
+  document.getElementById('gameLaiBtn').classList.toggle('hidden', !st.over);
+}
+function veBanGame() {
+  if (!gameState) return;
+  const st = gameState;
+  document.getElementById('gameTieuDe').textContent =
+    '🎮 ' + TEN_GAME_CLI[st.type] + ': ' + Object.values(st.players).join(' ⚔️ ');
+  veTrangThaiGame();
+  const ban = document.getElementById('gameBan');
+  if (st.type === 'caro') {
+    let html = '<div class="caroLuoi">';
+    for (let y = 0; y < 15; y++) for (let x = 0; x < 15; x++) {
+      const q = st.board[y * 15 + x];
+      const cuoi = st.lastMove && st.lastMove.x === x && st.lastMove.y === y;
+      html += `<div class="caroO ${q ? q.toLowerCase() : ''} ${cuoi ? 'cuoi' : ''}" onclick="danhCaro(${x},${y})">${q}</div>`;
+    }
+    ban.innerHTML = html + '</div>';
+  } else if (st.type === 'xiangqi') {
+    veBanCoTuong(ban);
+  } else if (st.type === 'pool') {
+    veBanBiA(ban);
+  } else {
+    const ben = benCuaToi();
+    const kyTu = { K:'♚', Q:'♛', R:'♜', B:'♝', N:'♞', P:'♟' };
+    const dichHopLe = new Set();
+    if (gameOChon >= 0 && !st.over && st.turnNick === me) {
+      coVuaNuocHopLe({ board: st.board, turn: st.chess.turn, castling: st.chess.castling, ep: st.chess.ep, half: st.chess.half })
+        .filter(m => m.from === gameOChon).forEach(m => dichHopLe.add(m.to));
+    }
+    const vuaChieu = st.check ? st.board.indexOf(st.check === 'w' ? 'K' : 'k') : -1;
+    let html = '<div class="vuaLuoi">';
+    const thuTu = [];
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
+      thuTu.push(ben === 'b' ? (7 - r) * 8 + (7 - c) : r * 8 + c);
+    for (const i of thuTu) {
+      const r = Math.floor(i / 8), c = i % 8, p = st.board[i];
+      const sang = (r + c) % 2 === 0;
+      const cuoi = st.lastMove && (st.lastMove.from === i || st.lastMove.to === i);
+      html += `<div class="vuaO ${sang ? 'sang' : 'toi'} ${i === gameOChon ? 'chon' : ''} ${cuoi ? 'cuoi' : ''} ${i === vuaChieu ? 'chieu' : ''}" onclick="bamOVua(${i})">`
+        + (p ? `<span class="${coVuaTrang(p) ? 'quanTrang' : 'quanDen'}">${kyTu[p.toUpperCase()]}</span>` : '')
+        + (dichHopLe.has(i) ? '<span class="dich"></span>' : '') + '</div>';
+    }
+    ban.innerHTML = html + '</div>';
+  }
+}
+function danhCaro(x, y) {
+  const st = gameState;
+  if (!st || st.over || st.turnNick !== me || st.board[y * 15 + x]) return;
+  socket.emit('game-move', { to: gameDoiThu, move: { x, y } }, (res) => {
+    if (res && !res.ok) veTrangThaiGame('⚠️ ' + res.error);
+  });
+}
+function bamOVua(i) {
+  const st = gameState;
+  if (!st || st.over || st.turnNick !== me) return;
+  const ben = benCuaToi(), p = st.board[i];
+  if (gameOChon >= 0 && gameOChon !== i) {
+    const nuoc = coVuaNuocHopLe({ board: st.board, turn: st.chess.turn, castling: st.chess.castling, ep: st.chess.ep, half: st.chess.half })
+      .filter(m => m.from === gameOChon && m.to === i);
+    if (nuoc.length) {
+      if (nuoc[0].promo) { hienPhongCap(gameOChon, i); return; }
+      guiNuocVua(gameOChon, i, null);
+      return;
+    }
+  }
+  gameOChon = (p && (coVuaTrang(p) === (ben === 'w'))) ? i : -1;
+  veBanGame();
+}
+function hienPhongCap(from, to) {
+  gameNuocChoPhongCap = { from, to };
+  const kyTu = { Q:'♛', R:'♜', B:'♝', N:'♞' };
+  const el = document.getElementById('gamePhongCap');
+  el.innerHTML = '<div style="font-weight:bold;color:#7b0099">Phong cấp thành quân nào?</div>'
+    + ['Q','R','B','N'].map(q => `<button onclick="guiNuocVua(${from},${to},'${q}')">${kyTu[q]}</button>`).join('');
+  el.classList.remove('hidden');
+}
+function guiNuocVua(from, to, promo) {
+  document.getElementById('gamePhongCap').classList.add('hidden');
+  gameOChon = -1;
+  socket.emit('game-move', { to: gameDoiThu, move: { from, to, promo } }, (res) => {
+    if (res && !res.ok) { veTrangThaiGame('⚠️ ' + res.error); veBanGame(); }
+  });
+}
+// ---------- Co tuong: tuong tac ----------
+function bamOTuong(i) {
+  const st = gameState;
+  if (!st || st.over || st.turnNick !== me) return;
+  const ben = benCuaToi(), p = st.board[i];
+  if (gameOChon >= 0 && gameOChon !== i) {
+    const nuoc = coTuongNuocHopLe({ board: st.board, turn: st.xiangqi.turn })
+      .filter(m => m.from === gameOChon && m.to === i);
+    if (nuoc.length) {
+      const from = gameOChon; gameOChon = -1;
+      socket.emit('game-move', { to: gameDoiThu, move: { from, to: i } }, (res) => {
+        if (res && !res.ok) { veTrangThaiGame('⚠️ ' + res.error); veBanGame(); }
+      });
+      return;
+    }
+  }
+  gameOChon = (p && (coTuongDo(p) === (ben === 'r'))) ? i : -1;
+  veBanGame();
+}
+function veBanCoTuong(ban) {
+  const st = gameState, ben = benCuaToi();
+  const nhan = { K: 'Tướng', A: 'Sĩ', B: 'Tượng', N: 'Mã', R: 'Xe', C: 'Pháo', P: 'Tốt' };
+  const dichHopLe = new Set();
+  if (gameOChon >= 0 && !st.over && st.turnNick === me) {
+    coTuongNuocHopLe({ board: st.board, turn: st.xiangqi.turn })
+      .filter(m => m.from === gameOChon).forEach(m => dichHopLe.add(m.to));
+  }
+  const tuongChieu = st.check ? st.board.indexOf(st.check === 'r' ? 'K' : 'k') : -1;
+  // Duong ke ban co bang SVG: diem giao x=50+cot*100, y=50+hang*100 (viewBox 900x1000)
+  let svg = '<svg viewBox="0 0 900 1000" preserveAspectRatio="none">';
+  for (let r = 0; r < 10; r++) svg += `<line x1="50" y1="${50 + r * 100}" x2="850" y2="${50 + r * 100}"/>`;
+  for (let c = 0; c < 9; c++) {
+    const x = 50 + c * 100;
+    if (c === 0 || c === 8) svg += `<line x1="${x}" y1="50" x2="${x}" y2="950"/>`;
+    else svg += `<line x1="${x}" y1="50" x2="${x}" y2="450"/><line x1="${x}" y1="550" x2="${x}" y2="950"/>`;
+  }
+  svg += '<line x1="350" y1="50" x2="550" y2="250"/><line x1="550" y1="50" x2="350" y2="250"/>';
+  svg += '<line x1="350" y1="750" x2="550" y2="950"/><line x1="550" y1="750" x2="350" y2="950"/>';
+  svg += '<text x="450" y="512" text-anchor="middle" class="tuongSong">S Ô N G</text></svg>';
+  let html = '<div class="tuongBan">' + svg;
+  for (let i = 0; i < 90; i++) {
+    const r0 = Math.floor(i / 9), c0 = i % 9;
+    const r = ben === 'b' ? 9 - r0 : r0, c = ben === 'b' ? 8 - c0 : c0;
+    const left = (50 + c * 100) / 9, top = (50 + r * 100) / 10;
+    const p = st.board[i];
+    const cuoi = st.lastMove && (st.lastMove.from === i || st.lastMove.to === i);
+    html += `<div class="tuongO" style="left:${left}%;top:${top}%" onclick="bamOTuong(${i})">`
+      + (cuoi ? '<span class="tuongCuoi"></span>' : '')
+      + (dichHopLe.has(i) ? '<span class="tuongDich"></span>' : '')
+      + (p ? `<span class="tuongQuan ${coTuongDo(p) ? 'do' : 'den'} ${i === gameOChon ? 'chon' : ''} ${i === tuongChieu ? 'chieu' : ''}">${nhan[p.toUpperCase()]}</span>` : '')
+      + '</div>';
+  }
+  ban.innerHTML = html + '</div>'
+    + '<div style="font-size:13px;color:#666;margin-top:6px">Bạn cầm quân ' + (ben === 'r' ? '<b style="color:#c00">Đỏ</b> (đi trước)' : '<b>Đen</b>') + '. Chạm quân rồi chạm ô đích.</div>';
+}
+
+// ---------- Bi-a: ve ban, ngam, danh, phat lai cu danh cua doi thu ----------
+let poolAnim = { running: false, balls: null };
+let poolAim = { angle: 0, power: 0.6 };
+let poolCueDat = null;      // vi tri dat bi trang khi ball-in-hand
+let poolShotDaXem = 0;      // shotId da phat lai / da tu danh
+let poolDangKeo = false;
+let poolPointerId = null;
+let poolDangDatBi = false;
+let poolAnimToken = 0;
+function poolCueChongBi(pos) {
+  return gameState.pool.balls.some(b => b.n !== 0 && !b.pocketed
+    && Math.hypot(b.x - pos.x, b.y - pos.y) < BIA_R * 2);
+}
+
+function poolCanDatBiTrang() {
+  const st = gameState;
+  return st && st.type === 'pool' && (st.pool.ballInHand || st.pool.balls[0].pocketed);
+}
+function poolBiHienTai() {
+  if (poolAnim.running && poolAnim.balls) return poolAnim.balls;
+  const balls = gameState.pool.balls.map(b => ({ ...b }));
+  if (poolCanDatBiTrang() && poolCueDat) {
+    balls[0].x = poolCueDat.x; balls[0].y = poolCueDat.y; balls[0].pocketed = false;
+  }
+  return balls;
+}
+const BIA_MAU = { 1:'#f7c948',2:'#2456c8',3:'#d92b2b',4:'#6d28a8',5:'#f07d18',6:'#1e8a4c',7:'#8a3324',8:'#161616',
+                  9:'#f7c948',10:'#2456c8',11:'#d92b2b',12:'#6d28a8',13:'#f07d18',14:'#1e8a4c',15:'#8a3324' };
+function veBiA() {
+  const cv = document.getElementById('biaCanvas');
+  if (!cv || !gameState || gameState.type !== 'pool') return;
+  const ctx = cv.getContext('2d');
+  const balls = poolBiHienTai();
+  ctx.clearRect(0, 0, BIA_W, BIA_H);
+  ctx.fillStyle = '#6b3f1d'; ctx.fillRect(0, 0, BIA_W, BIA_H);
+  ctx.fillStyle = '#1e7a46'; ctx.fillRect(28, 28, BIA_W - 56, BIA_H - 56);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(278, 28); ctx.lineTo(278, BIA_H - 28); ctx.stroke();
+  ctx.fillStyle = '#0a0a0a';
+  for (const [lx, ly] of BIA_LO) {
+    ctx.beginPath();
+    ctx.arc(Math.max(30, Math.min(BIA_W - 30, lx)), Math.max(30, Math.min(BIA_H - 30, ly)), 30, 0, 7);
+    ctx.fill();
+  }
+  // Duong ngam
+  const st = gameState;
+  const cue = balls[0];
+  if (!poolAnim.running && !st.over && st.turnNick === me && !cue.pocketed
+      && (!poolCanDatBiTrang() || poolCueDat)) {
+    const dai = 140 + poolAim.power * 380;
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3; ctx.setLineDash([12, 10]);
+    ctx.beginPath(); ctx.moveTo(cue.x, cue.y);
+    ctx.lineTo(cue.x + Math.cos(poolAim.angle) * dai, cue.y + Math.sin(poolAim.angle) * dai);
+    ctx.stroke(); ctx.setLineDash([]);
+    // Cay co
+    ctx.strokeStyle = '#c89b5a'; ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(cue.x - Math.cos(poolAim.angle) * 30, cue.y - Math.sin(poolAim.angle) * 30);
+    ctx.lineTo(cue.x - Math.cos(poolAim.angle) * 230, cue.y - Math.sin(poolAim.angle) * 230);
+    ctx.stroke();
+  }
+  for (const b of balls) {
+    if (b.pocketed) continue;
+    ctx.beginPath(); ctx.arc(b.x, b.y, BIA_R, 0, 7);
+    ctx.fillStyle = b.n === 0 ? '#ffffff' : (b.n > 8 ? '#ffffff' : BIA_MAU[b.n]);
+    ctx.fill();
+    if (b.n > 8) { // soc mau
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = BIA_MAU[b.n];
+      ctx.fillRect(b.x - BIA_R, b.y - BIA_R * 0.55, BIA_R * 2, BIA_R * 1.1);
+      ctx.restore();
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(b.x, b.y, BIA_R, 0, 7); ctx.stroke();
+    if (b.n > 0) {
+      ctx.beginPath(); ctx.arc(b.x, b.y, 8.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.fillStyle = '#111'; ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(b.n), b.x, b.y + 0.5);
+    }
+  }
+}
+function veBanBiA(ban) {
+  const st = gameState, ben = benCuaToi();
+  const nhom = st.pool.groups[ben];
+  const nhomTxt = nhom === 'solid' ? 'bi trơn 1–7' : nhom === 'stripe' ? 'bi sọc 9–15' : 'chưa chia nhóm';
+  const conLai = st.pool.balls.filter(b => !b.pocketed && b.n > 0).map(b => b.n).join(' ');
+  ban.innerHTML = '<canvas id="biaCanvas" width="1000" height="500"></canvas>'
+    + '<div style="font-size:13px;color:#555;margin-top:4px">Bạn: <b>' + nhomTxt + '</b> • Bi còn trên bàn: ' + conLai + '</div>'
+    + '<div id="biaDieuKhien">'
+    + '<label style="font-size:14px">Lực <input id="biaLuc" type="range" min="5" max="100" value="' + Math.round(poolAim.power * 100) + '" oninput="poolAim.power=this.value/100;veBiA()"></label>'
+    + '<button id="biaDanhBtn" onclick="danhBiA()">🎯 Đánh</button>'
+    + (poolCanDatBiTrang() && st.turnNick === me && !st.over
+        ? '<button id="biaDatLaiBtn" onclick="poolCueDat=null;veBanGame()">↩️ Đặt lại bi trắng</button>' : '')
+    + '</div>'
+    + '<div style="font-size:13px;color:#666">'
+    + (poolCanDatBiTrang() && st.turnNick === me && !poolCueDat
+        ? 'Chạm/kéo trên bàn để đặt bi trắng, rồi kéo tiếp để ngắm.'
+        : 'Kéo trên bàn để ngắm hướng + lực (kéo càng xa lực càng mạnh), rồi bấm Đánh. Xoay ngang điện thoại cho dễ ngắm.')
+    + '</div>';
+  const cv = document.getElementById('biaCanvas');
+  const toaDo = (e) => {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * BIA_W, y: (e.clientY - r.top) / r.height * BIA_H };
+  };
+  const xuLyKeo = (e) => {
+    const st2 = gameState;
+    if (!st2 || st2.over || st2.turnNick !== me || poolAnim.running) return;
+    const p = toaDo(e);
+    if (poolCanDatBiTrang() && (poolDangDatBi || !poolCueDat)) {
+      poolDangDatBi = true; // keo tiep trong cung lan cham = di chuyen bi trang
+      poolCueDat = { x: Math.max(BIA_R, Math.min(BIA_W - BIA_R, p.x)),
+                     y: Math.max(BIA_R, Math.min(BIA_H - BIA_R, p.y)) };
+      veBiA(); return;
+    }
+    const cue = poolBiHienTai()[0];
+    if (cue.pocketed) return;
+    poolAim.angle = Math.atan2(p.y - cue.y, p.x - cue.x);
+    poolAim.power = Math.max(0.05, Math.min(1, Math.hypot(p.x - cue.x, p.y - cue.y) / 650));
+    const slider = document.getElementById('biaLuc');
+    if (slider) slider.value = Math.round(poolAim.power * 100);
+    veBiA();
+  };
+  cv.addEventListener('pointerdown', (e) => {
+    if (poolPointerId !== null) return; // ngon tay thu hai khong doi huong ngam
+    poolPointerId = e.pointerId; poolDangKeo = true;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    xuLyKeo(e);
+  });
+  cv.addEventListener('pointermove', (e) => { if (poolDangKeo && e.pointerId === poolPointerId) xuLyKeo(e); });
+  const ketThucKeo = (e) => {
+    if (e.pointerId !== poolPointerId) return;
+    poolPointerId = null; poolDangKeo = false;
+    if (poolDangDatBi) {
+      poolDangDatBi = false;
+      if (poolCueDat && poolCueChongBi(poolCueDat)) {
+        poolCueDat = null; veBanGame();
+        veTrangThaiGame('⚠️ Bi trắng đang chồng lên bi khác, chạm chỗ trống để đặt lại');
+        return;
+      }
+      if (gameState.turnNick === me) veBanGame();
+    }
+  };
+  cv.addEventListener('pointerup', ketThucKeo);
+  cv.addEventListener('pointercancel', ketThucKeo);
+  veBiA();
+}
+function poolChayHoatHinh(balls, angle, power, cuePos, xong) {
+  const sim = balls.map(b => ({ ...b, vx: 0, vy: 0 }));
+  const cue = sim[0];
+  if (cuePos) { cue.x = cuePos.x; cue.y = cuePos.y; cue.pocketed = false; }
+  const toc = 250 + Math.max(0, Math.min(1, power)) * 1250;
+  cue.vx = Math.cos(angle) * toc; cue.vy = Math.sin(angle) * toc;
+  poolAnim = { running: true, balls: sim };
+  const token = ++poolAnimToken;
+  let truoc = performance.now();
+  const khung = (now) => {
+    if (token !== poolAnimToken) return; // da bi huy / hoat hinh khac thay the
+    let dt = Math.min(0.05, (now - truoc) / 1000); truoc = now;
+    const buoc = Math.max(1, Math.round(dt * 480));
+    for (let i = 0; i < buoc && biaDangChay(sim); i++) biaBuoc(sim, dt / buoc, null);
+    veBiA();
+    if (biaDangChay(sim)) requestAnimationFrame(khung);
+    else { poolAnim = { running: false, balls: null }; if (xong) xong(); }
+  };
+  requestAnimationFrame(khung);
+}
+function danhBiA() {
+  const st = gameState;
+  if (!st || st.over || st.turnNick !== me || poolAnim.running) return;
+  if (poolCanDatBiTrang() && !poolCueDat) { veTrangThaiGame('⚠️ Chạm trên bàn để đặt bi trắng trước đã'); return; }
+  const cuePos = poolCanDatBiTrang() ? { ...poolCueDat } : null;
+  if (cuePos && poolCueChongBi(cuePos)) {
+    poolCueDat = null; veBanGame();
+    veTrangThaiGame('⚠️ Bi trắng đang chồng lên bi khác, chạm chỗ trống để đặt lại');
+    return;
+  }
+  const angle = poolAim.angle, power = poolAim.power;
+  poolShotDaXem = st.pool.shotId + 1; // cu danh cua minh, khong phat lai khi may chu tra ve
+  beep(660);
+  poolChayHoatHinh(st.pool.balls, angle, power, cuePos, () => {
+    if (gameState && gameState.over && !gameBanDangMo) moBanGame(); else veBanGame();
+    if (gameState && gameState.over) beep(gameState.winner === me ? 1318 : 392);
+    else if (gameState && gameState.turnNick === me) beep(784);
+  });
+  // Gui ngay, khong cho hoat hinh xong: dong tab / mat mang giua chung khong mat nuoc
+  socket.emit('game-move', { to: gameDoiThu, move: { angle, power, cuePos } }, (res) => {
+    if (res && !res.ok) {
+      poolAnimToken++; poolAnim = { running: false, balls: null };
+      veBanGame(); veTrangThaiGame('⚠️ ' + res.error);
+    }
+  });
+}
+
+function xinThuaGame() {
+  if (!gameState || gameState.over) return;
+  if (!confirm('Xin thua ván này?')) return;
+  socket.emit('game-resign', { to: gameDoiThu });
+}
+function xinHoaGame() {
+  if (!gameState || gameState.over) return;
+  socket.emit('game-draw-offer', { to: gameDoiThu });
+}
+function tuChoiHoaGame() { socket.emit('game-draw-decline', { to: gameDoiThu }); }
+function choiLaiGame() {
+  socket.emit('game-rematch', { to: gameDoiThu }, (res) => {
+    if (res && !res.ok) alert(res.error || 'Không chơi lại được');
+  });
+}
+
 </script>
 
 <div id="avaPicker" class="hidden">
@@ -1387,6 +2568,52 @@ function beep(freq) {
       <button id="vpChat">💬 Chat riêng</button>
       <button class="close" onclick="document.getElementById('viewProfile').classList.add('hidden')">Đóng</button>
     </div>
+  </div>
+</div>
+
+<div id="gameMenu" class="hidden">
+  <div class="box">
+    <h3>🎮 Mời chơi game</h3>
+    <button class="gameChonBtn" onclick="moiChoiGame('caro')">⭕ Cờ caro (5 quân thắng)</button>
+    <button class="gameChonBtn" onclick="moiChoiGame('chess')">♞ Cờ vua</button>
+    <button class="gameChonBtn" onclick="moiChoiGame('xiangqi')">🀄 Cờ tướng</button>
+    <button class="gameChonBtn" onclick="moiChoiGame('pool')">🎱 Bi-a 8 bóng</button>
+    <button class="gameChonBtn gameDongBtn" onclick="document.getElementById('gameMenu').classList.add('hidden')">Đóng</button>
+  </div>
+</div>
+<div id="gameInviteBox" class="hidden">
+  <div class="box">
+    <h3 id="gameInviteText">🎮 Lời mời chơi game</h3>
+    <div id="gameInviteNut">
+      <button class="gameChonBtn" onclick="traLoiMoiGame(true)">▶️ Chơi luôn</button>
+      <button class="gameChonBtn gameDongBtn" onclick="traLoiMoiGame(false)">Từ chối</button>
+    </div>
+    <div id="gameChoNut" class="hidden">
+      <button class="gameChonBtn gameDongBtn" onclick="huyMoiGame()">Hủy lời mời</button>
+    </div>
+  </div>
+</div>
+<div id="gameBox" class="hidden">
+  <div class="box">
+    <h3 id="gameTieuDe">🎮 Game</h3>
+    <div id="gameTySo"></div>
+    <div id="gameTrangThai"></div>
+    <div id="gameBan"></div>
+    <div id="gamePhongCap" class="hidden"></div>
+    <div id="gameNut">
+      <button id="gameHoaBtn" style="background:#f5a623;color:#fff" onclick="xinHoaGame()">🤝 Xin hòa</button>
+      <button id="gameThuaBtn" style="background:#e33;color:#fff" onclick="xinThuaGame()">🏳️ Xin thua</button>
+      <button id="gameLaiBtn" class="hidden" style="background:#2e9e4f;color:#fff" onclick="choiLaiGame()">🔁 Chơi lại</button>
+      <button style="background:#eee;color:#333" onclick="dongBanGame()">Đóng bàn (vẫn chat tiếp được)</button>
+    </div>
+  </div>
+</div>
+<div id="bxhBox" class="hidden">
+  <div class="box">
+    <h3>🏆 Bảng xếp hạng game</h3>
+    <div class="bxhTab" id="bxhTab"></div>
+    <div id="bxhNoiDung">Đang tải...</div>
+    <button class="gameChonBtn gameDongBtn" onclick="document.getElementById('bxhBox').classList.add('hidden')">Đóng</button>
   </div>
 </div>
 </body>
