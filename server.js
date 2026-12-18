@@ -279,6 +279,18 @@ io.on('connection', (socket) => {
     saveDb();
   });
 
+  // ---------- Chat video webcam (WebRTC, may chu chi chuyen tin hieu) ----------
+  socket.on('call-signal', ({ to, data }) => {
+    if (!myNick || !to || !data || !db.users[to]) return;
+    if (to !== myNick && !ADMIN_NICKS.includes(myNick)) {
+      const quyen = db.chatPerms[khoaCap(myNick, to)];
+      const daTungChat = (db.history[khoaCap(myNick, to)] || []).length > 0;
+      if (quyen !== 'ok' && !daTungChat) return; // can dong y chat truoc khi goi
+    }
+    io.to('user:' + to).emit('call-signal', { from: myNick, data });
+    if (data.type === 'offer') guiPush(to, 'Yahoo Chat', myNick + ' đang gọi video cho bạn', myNick, null);
+  });
+
   socket.on('buzz', ({ to }) => {
     if (!myNick || !to || !db.users[to] || quaNhanh()) return;
     // BUZZ cung phai qua co che dong y/chan nhu tin nhan, khong thi nguoi la

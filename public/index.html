@@ -195,13 +195,13 @@
   <div id="chatArea">
     <div id="empty">Chọn một người bạn bên trái để bắt đầu chat 💬<br>Gửi link trang này cho bạn bè để họ vào chat chung!</div>
     <div id="chatBox" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
-      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="blockBtn" class="hidden" style="background:#333;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chanNguoiNay()">⛔ Chặn</button><button id="muteBtn" style="background:#666;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="tatBatThongBaoCuocChat()">🔕</button><button id="mgrBtn" class="hidden" style="background:#f5a623;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chiDinhQuanLy()">👑 Quản lý</button><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
+      <div id="chatHead"><span><button id="backBtn" onclick="quayLai()">←</button><span id="chatWith"></span></span><span><button id="callBtn" class="hidden" style="background:#2e9e4f;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="batDauGoiVideo()">📹 Gọi video</button><button id="blockBtn" class="hidden" style="background:#333;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chanNguoiNay()">⛔ Chặn</button><button id="muteBtn" style="background:#666;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="tatBatThongBaoCuocChat()">🔕</button><button id="mgrBtn" class="hidden" style="background:#f5a623;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="chiDinhQuanLy()">👑 Quản lý</button><button id="kickBtn" class="hidden" style="background:#e33;color:#fff;border:0;border-radius:6px;padding:6px 12px;font-weight:bold;cursor:pointer;margin-right:8px" onclick="kichKhoiPhong()">🚫 Kích</button><button id="buzzBtn" onclick="guiBuzz()">BUZZ!!</button></span></div>
       <div id="memberBar" class="hidden"></div>
       <div id="msgs"></div>
       <div id="emos"></div>
       <div id="inputRow">
         <button id="imgBtn" title="Gửi ảnh" onclick="document.getElementById('imgFile').click()">🖼️</button>
-        <input type="file" id="imgFile" accept="image/*" class="hidden">
+        <input type="file" id="imgFile" accept="image/*" multiple class="hidden">
         <input id="msgInput" placeholder="Nhập tin nhắn rồi Enter...">
         <button onclick="guiTin()">Gửi</button>
       </div>
@@ -894,9 +894,13 @@ socket.on('banned', () => {
 });
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'imgFile') return;
-  const file = e.target.files[0];
+  let files = [...e.target.files];
   e.target.value = '';
-  if (!file || (!dangChat && !dangPhong)) return;
+  if (!files.length || (!dangChat && !dangPhong)) return;
+  if (files.length > 10) { alert('Mỗi lượt gửi tối đa 10 ảnh. Đã lấy 10 ảnh đầu tiên.'); files = files.slice(0, 10); }
+  files.forEach((file, i) => setTimeout(() => guiMotAnh(file), i * 450));
+});
+function guiMotAnh(file) {
   const img = new Image();
   img.onload = () => {
     const max = 900;
@@ -907,11 +911,11 @@ document.addEventListener('change', (e) => {
     const data = c.toDataURL('image/jpeg', 0.82);
     if (dangPhong) socket.emit('room-chat', { room: dangPhong, text: '', image: data });
     else socket.emit('chat', { to: dangChat, text: '', image: data }, (res) => {
-    if (res && !res.ok) themTin(dangChat, '<div class="msg sys">⏳ Cần người kia đồng ý chat trước khi gửi ảnh.</div>');
-  });
+      if (res && !res.ok) themTin(dangChat, '<div class="msg sys">⏳ Cần người kia đồng ý chat trước khi gửi ảnh.</div>');
+    });
   };
   img.src = URL.createObjectURL(file);
-});
+}
 
 
 // ---------- Yeu cau chat lan dau (chong spam) + chan nguoi dung ----------
@@ -1013,6 +1017,96 @@ function dangNhapLai(n, p) {
     }
   });
 }
+
+
+// ---------- Chat video webcam kieu Yahoo (WebRTC) ----------
+let pc = null, luongCuaToi = null, dangGoiVoi = null, choTraLoi = null;
+const CAU_HINH_ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+function hopVideo() {
+  let hop = document.getElementById('hopVideo');
+  if (hop) return hop;
+  hop = document.createElement('div');
+  hop.id = 'hopVideo';
+  hop.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px';
+  hop.innerHTML = `
+    <div id="videoTrangThai" style="color:#fff;font-size:18px;font-weight:bold"></div>
+    <div style="position:relative;max-width:94vw">
+      <video id="videoBan" autoplay playsinline style="width:min(640px,94vw);border-radius:12px;background:#222"></video>
+      <video id="videoToi" autoplay playsinline muted style="position:absolute;right:10px;bottom:10px;width:110px;border-radius:8px;border:2px solid #fff;background:#444"></video>
+    </div>
+    <div>
+      <button id="nutNghe" onclick="ngheMay()" style="display:none;background:#2e9e4f;color:#fff;border:0;border-radius:24px;padding:12px 26px;font-size:16px;font-weight:bold;cursor:pointer;margin-right:10px">📹 Nghe máy</button>
+      <button onclick="ketThucGoi(true)" style="background:#e33;color:#fff;border:0;border-radius:24px;padding:12px 26px;font-size:16px;font-weight:bold;cursor:pointer">📴 Kết thúc</button>
+    </div>`;
+  document.body.appendChild(hop);
+  return hop;
+}
+async function moCamera() {
+  luongCuaToi = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  hopVideo().style.display = 'flex';
+  document.getElementById('videoToi').srcObject = luongCuaToi;
+}
+function taoKetNoi(doiPhuong) {
+  pc = new RTCPeerConnection(CAU_HINH_ICE);
+  luongCuaToi.getTracks().forEach(t => pc.addTrack(t, luongCuaToi));
+  pc.ontrack = (e) => { document.getElementById('videoBan').srcObject = e.streams[0]; };
+  pc.onicecandidate = (e) => {
+    if (e.candidate) socket.emit('call-signal', { to: doiPhuong, data: { type: 'ice', candidate: e.candidate } });
+  };
+}
+async function batDauGoiVideo() {
+  if (!dangChat) return;
+  try {
+    dangGoiVoi = dangChat;
+    await moCamera();
+    document.getElementById('videoTrangThai').textContent = 'Đang gọi video cho ' + dangChat + '...';
+    document.getElementById('nutNghe').style.display = 'none';
+    taoKetNoi(dangChat);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    socket.emit('call-signal', { to: dangChat, data: { type: 'offer', sdp: offer } });
+  } catch (e) { alert('Không mở được camera/micro. Hãy cho phép quyền camera cho trang này.'); ketThucGoi(false); }
+}
+async function ngheMay() {
+  if (!choTraLoi) return;
+  const { from, sdp } = choTraLoi;
+  choTraLoi = null;
+  try {
+    dangGoiVoi = from;
+    await moCamera();
+    document.getElementById('videoTrangThai').textContent = 'Đang video với ' + from;
+    document.getElementById('nutNghe').style.display = 'none';
+    taoKetNoi(from);
+    await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    socket.emit('call-signal', { to: from, data: { type: 'answer', sdp: answer } });
+  } catch (e) { alert('Không mở được camera/micro. Hãy cho phép quyền camera cho trang này.'); ketThucGoi(true); }
+}
+function ketThucGoi(baoBenKia) {
+  if (baoBenKia && dangGoiVoi) socket.emit('call-signal', { to: dangGoiVoi, data: { type: 'end' } });
+  if (pc) { pc.close(); pc = null; }
+  if (luongCuaToi) { luongCuaToi.getTracks().forEach(t => t.stop()); luongCuaToi = null; }
+  dangGoiVoi = null; choTraLoi = null;
+  const hop = document.getElementById('hopVideo');
+  if (hop) hop.style.display = 'none';
+}
+socket.on('call-signal', async ({ from, data }) => {
+  if (data.type === 'offer') {
+    choTraLoi = { from, sdp: data.sdp };
+    hopVideo().style.display = 'flex';
+    document.getElementById('videoTrangThai').textContent = '📹 ' + from + ' đang gọi video cho bạn';
+    document.getElementById('nutNghe').style.display = 'inline-block';
+    beep(990); setTimeout(() => beep(990), 300);
+  } else if (data.type === 'answer' && pc) {
+    await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+    document.getElementById('videoTrangThai').textContent = 'Đang video với ' + from;
+  } else if (data.type === 'ice' && pc) {
+    try { await pc.addIceCandidate(new RTCIceCandidate(data.candidate)); } catch (e) {}
+  } else if (data.type === 'end') {
+    ketThucGoi(false);
+  }
+});
 
 function guiTin() {
   const input = document.getElementById('msgInput');
