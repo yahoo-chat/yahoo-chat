@@ -113,9 +113,40 @@ function baoQuanTriLuuDuLieu(text) {
   lucBaoLoiLuuCuoi = Date.now();
   ADMIN_NICKS.forEach(n => io.to('user:' + n).emit('system', '⚠️ ' + text));
 }
+// Tin thoai base64 ~540k ky tu/tin, lich su 50 tin/phong la >16MB (tran
+// document MongoDB) chi voi ~32 tin thoai dai trong mot phong: luu se that
+// bai va file sao luu/khoi phuc qua socket (tran 20MB) cung hong theo.
+// Giu tong du lieu <=12MB bang cach don ban ghi am CU NHAT truoc (de lai
+// dong chu bao het han), tin moi nhat va tin ghim duoc giu lau nhat.
+const DB_TOI_DA = 12 * 1024 * 1024;
+function donDepTinThoaiCu() {
+  let kichThuoc;
+  try { kichThuoc = JSON.stringify(db).length; } catch (e) { return false; }
+  if (kichThuoc <= DB_TOI_DA) return false;
+  let canDon = kichThuoc - DB_TOI_DA;
+  const ungVien = [];
+  for (const msgs of Object.values(db.history || {}))
+    if (Array.isArray(msgs)) for (const m of msgs)
+      if (m && typeof m.voice === 'string' && m.voice) ungVien.push(m);
+  ungVien.sort((x, y) => (x.time || 0) - (y.time || 0));
+  // Tin ghim don sau cung (quan tri co y giu lai), chi don khi van con thua
+  const ghim = Object.values(db.pins || {}).filter(pin => pin && typeof pin.voice === 'string' && pin.voice)
+    .sort((x, y) => (x.time || 0) - (y.time || 0));
+  let daDon = false;
+  for (const m of [...ungVien, ...ghim]) {
+    if (canDon <= 0) break;
+    canDon -= m.voice.length;
+    m.voice = null; m.voiceDuration = null;
+    if (!m.text) m.text = '🎤 Tin nhắn thoại (bản ghi cũ đã được dọn để tiết kiệm dung lượng)';
+    daDon = true;
+  }
+  if (daDon) console.log('Da don ban ghi am cu de giu du lieu duoi 12MB (tran MongoDB 16MB)');
+  return daDon;
+}
 function saveDb() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    donDepTinThoaiCu();
     if (mongoCol) {
       const { _id, ...data } = db;
       const kichThuoc = JSON.stringify(data).length;
@@ -1604,6 +1635,7 @@ io.on('connection', (socket) => {
     delete db.roomAvatars[name];
     delete db.roomManagers[name];
     delete db.roomFollowers[name];
+    delete db.pins[name]; // khong thi tao lai phong trung ten, tin ghim cu song lai
     delete db.history['room:' + name];
     saveDb();
     io.in('room:' + name).socketsLeave('room:' + name);
@@ -1704,6 +1736,13 @@ io.on('connection', (socket) => {
     if (msg.from !== myNick && !laQuanTri && !laQuanLyPhong) return;
     msg.recalled = true; msg.text = ''; msg.image = null; msg.voice = null; msg.voiceDuration = null;
     msg.recalledBy = msg.from === myNick ? 'self' : 'admin';
+    // Tin dang ghim thi go ghim luon: ban sao trong pins van phat duoc
+    // (nhat la tin thoai) du tin goc da thu hoi/xoa
+    const phongGhim = room || msg.room;
+    if (phongGhim && db.pins[phongGhim] && db.pins[phongGhim].id === msg.id) {
+      delete db.pins[phongGhim];
+      io.to('room:' + phongGhim).emit('room-pin', { room: phongGhim, pin: null });
+    }
     saveDb(); phatCapNhatTin(msg, room);
   });
   socket.on('msg-edit', ({ id, room, to, text }) => {
@@ -1728,6 +1767,11 @@ io.on('connection', (socket) => {
     const duocKich = ADMIN_NICKS.includes(myNick) || db.roomManagers[room] === myNick;
     if (!duocKich || !rooms.has(room) || !nick || ADMIN_NICKS.includes(nick)) return;
     rooms.get(room).delete(nick);
+    // Bi kich thi khong con nhan thong bao day cua phong nua (ke ca tin
+    // thoai/tin nhan moi), khong thi noi dung phong van lo qua thong bao
+    if (Array.isArray(db.roomFollowers[room]))
+      db.roomFollowers[room] = db.roomFollowers[room].filter(n => n !== nick);
+    saveDb();
     io.in('user:' + nick).socketsLeave('room:' + room);
     io.to('user:' + nick).emit('kicked-room', { room });
     io.to('room:' + room).emit('room-system', { room, text: `${nick} đã bị ${myNick} mời ra khỏi phòng` });
@@ -1775,6 +1819,7 @@ io.on('connection', (socket) => {
   // nen quan tri tai ban sao luu ve may va khoi phuc lai khi can.
   socket.on('admin-backup', (cb) => {
     if (!ADMIN_NICKS.includes(myNick) || typeof cb !== 'function') return;
+    donDepTinThoaiCu(); // file sao luu phai nho hon tran socket 20MB
     cb({ ok: true, data: db });
   });
 
@@ -1894,6 +1939,9 @@ io.on('connection', (socket) => {
       if (data.pins && typeof data.pins === 'object') {
         for (const [n, pin] of Object.entries(data.pins).slice(0, 100)) {
           if (!pin || typeof pin !== 'object' || NICK_CAM.has(n)) continue;
+          // Chi giu tin ghim cua phong co that trong file (phong mac dinh +
+          // phong tu tao), tranh tin ghim mo coi song lai khi tao phong trung ten
+          if (!PHONG_MAC_DINH.includes(n) && !roomNames.includes(n)) continue;
           pins[String(n).slice(0, 40)] = {
             id: typeof pin.id === 'string' ? pin.id.slice(0, 60) : '',
             from: typeof pin.from === 'string' ? pin.from.slice(0, 30) : '',
@@ -1940,6 +1988,7 @@ io.on('connection', (socket) => {
         delete cuocGoiCho[khoa];
       }
       io.emit('system', 'Dữ liệu vừa được quản trị viên khôi phục. Nếu thấy thiếu tin nhắn/tài khoản, hãy tải lại trang.');
+      donDepTinThoaiCu();
       saveDb();
       phatDanhSach(); phatDanhSachPhong();
       cb({ ok: true, users: Object.keys(users).length, banned: banned.length });

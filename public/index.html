@@ -441,7 +441,12 @@ function phatTinThoai(nut) {
   if (audio.paused) {
     tinThoaiDangPhat = audio;
     hop.classList.add('daNghe');
-    audio.play().catch(() => {});
+    const phat = audio.play();
+    if (phat && phat.catch) phat.catch(() => {
+      nut.textContent = '▶';
+      if (tinThoaiDangPhat === audio) tinThoaiDangPhat = null;
+      alert('Máy/trình duyệt này không phát được định dạng tin nhắn thoại này. Bạn thử mở bằng Chrome (Android) hoặc cập nhật trình duyệt nhé.');
+    });
     nut.textContent = '⏸';
   } else { audio.pause(); nut.textContent = '▶'; }
   audio.ontimeupdate = () => {
@@ -1307,6 +1312,7 @@ function taoKetNoi(doiPhuong) {
 }
 async function batDauGoi(kind) {
   if (!dangChat) return;
+  if (typeof ghiAmTamDungKhiGoiDen === 'function') ghiAmTamDungKhiGoiDen();
   try {
     dangGoiVoi = dangChat; hangIce = [];
     await moCamera(kind);
@@ -1325,6 +1331,7 @@ async function batDauGoi(kind) {
 }
 async function ngheMay() {
   if (!choTraLoi) return;
+  if (typeof ghiAmTamDungKhiGoiDen === 'function') ghiAmTamDungKhiGoiDen();
   const { from, sdp, kind } = choTraLoi;
   tatChuongDen();
   choTraLoi = null;
@@ -1450,6 +1457,9 @@ socket.on('call-status', ({ to, online }) => {
 
 socket.on('call-signal', async ({ from, data }) => {
   if (data.type === 'offer') {
+    // Dang ghi am/noi thanh van ban ma co cuoc goi den: dung ghi ngay de
+    // khong tranh micro voi cuoc goi (ban ghi da xong van giu lai de gui sau)
+    if (typeof ghiAmTamDungKhiGoiDen === 'function') ghiAmTamDungKhiGoiDen();
     if (dangGoiVoi === from && !choTraLoi) {
       // Hai ben cung goi nhau mot luc: ben nick nho hon giu cuoc goi cua minh,
       // ben kia bo cuoc goi di va nghe may, tranh ca hai cung bi bao ban
@@ -1532,6 +1542,8 @@ let ghiAmCheDo = 'thoai'; // 'thoai' | 'vanban'
 let ghiAmDangGhi = false, ghiAmRecorder = null, ghiAmStream = null, ghiAmChunks = [];
 let ghiAmBatDau = 0, ghiAmTimer = null, ghiAmSongTimer = null, ghiAmPhanTich = null;
 let ghiAmBlob = null, ghiAmThoiLuong = 0, ghiAmNhanDang = null, ghiAmVanBanCuoi = '';
+let ghiAmDangMoMic = false, ghiAmDangGui = false, ghiAmPhien = 0; // chong bam dup / huy luc dang xin quyen micro / gui dup
+let ghiAmDaChot = 0, ghiAmCuoiChot = '', ghiAmLucChotCuoi = 0, ghiAmNhanDangLoi = ''; // chong trung cau nhan dang giong noi
 const GHI_AM_TOI_DA = 60; // giay
 function ghiAmHoTroNhanDang() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
 function ghiAmHoTroThu() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
@@ -1556,7 +1568,9 @@ function ghiAmCapNhatNut() {
   document.getElementById('ghiAmMic').classList.toggle('dangGhi', ghiAmDangGhi);
   document.getElementById('ghiAmMic').textContent = ghiAmDangGhi ? '⏹' : '🎤';
   const gui = document.getElementById('ghiAmGui');
-  gui.disabled = ghiAmDangGhi || (ghiAmCheDo === 'thoai' ? !ghiAmBlob : !ghiAmVanBanCuoi.trim());
+  gui.disabled = ghiAmDangGhi || ghiAmDangMoMic || ghiAmDangGui || (ghiAmCheDo === 'thoai' ? !ghiAmBlob : !ghiAmVanBanCuoi.trim());
+  document.getElementById('ghiAmMic').disabled = ghiAmDangMoMic || ghiAmDangGui;
+  document.getElementById('ghiAmHuy').disabled = ghiAmDangGui;
   gui.textContent = ghiAmCheDo === 'vanban' ? 'Đưa vào ô nhắn' : 'Gửi';
 }
 function moGhiAm() {
@@ -1564,6 +1578,7 @@ function moGhiAm() {
   if (dangGoiVoi || choTraLoi) return alert('Đang trong cuộc gọi, bạn kết thúc gọi rồi ghi âm nhé.');
   if (!ghiAmHoTroThu() && !ghiAmHoTroNhanDang())
     return alert('Trình duyệt này chưa hỗ trợ ghi âm. Bạn thử mở bằng Chrome (Android) hoặc Safari (iPhone) nhé.');
+  ghiAmPhien++; ghiAmDangMoMic = false; ghiAmDangGui = false;
   ghiAmBlob = null; ghiAmVanBanCuoi = ''; ghiAmThoiLuong = 0;
   document.getElementById('ghiAmDongHo').textContent = '0:00';
   document.getElementById('ghiAmVanBan').textContent = '';
@@ -1572,7 +1587,7 @@ function moGhiAm() {
   ghiAmVeSong(0); ghiAmCapNhatNut();
 }
 function chonCheDoGhiAm(cheDo) {
-  if (ghiAmDangGhi) return;
+  if (ghiAmDangGhi || ghiAmDangMoMic || ghiAmDangGui) return;
   if (cheDo === 'vanban' && !ghiAmHoTroNhanDang()) return;
   ghiAmCheDo = cheDo;
   ghiAmDatTrangThai(cheDo === 'vanban' ? 'Bấm nút micro rồi nói tiếng Việt' : 'Bấm nút micro để bắt đầu ghi âm');
@@ -1591,7 +1606,7 @@ function ghiAmBatDongHo() {
   ghiAmTimer = setInterval(() => {
     const giay = (Date.now() - ghiAmBatDau) / 1000;
     document.getElementById('ghiAmDongHo').textContent = dinhDangGiay(giay);
-    if (giay >= GHI_AM_TOI_DA) bamMicGhiAm(); // tu dung o 60 giay
+    if (giay >= GHI_AM_TOI_DA) dungGhiAmHienTai(); // tu dung o 60 giay, ke ca dang co cuoc goi
   }, 200);
   ghiAmSongTimer = setInterval(() => {
     let muc = 14 + Math.random() * 16;
@@ -1604,7 +1619,7 @@ function ghiAmBatDongHo() {
   }, 100);
 }
 function ghiAmLoiMic(err) {
-  ghiAmDangGhi = false; ghiAmDungDongHo(); ghiAmGiaiPhongMic(); ghiAmCapNhatNut();
+  ghiAmDangGhi = false; ghiAmDangMoMic = false; ghiAmDungDongHo(); ghiAmGiaiPhongMic(); ghiAmCapNhatNut();
   if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError'))
     ghiAmDatTrangThai('Chưa được cấp quyền micro. Bấm biểu tượng ổ khóa/thông tin cạnh địa chỉ web, cho phép Micro rồi thử lại nhé.');
   else if (err && err.name === 'NotFoundError')
@@ -1613,34 +1628,66 @@ function ghiAmLoiMic(err) {
 }
 async function ghiAmBatDauThoai() {
   if (!ghiAmHoTroThu()) return ghiAmDatTrangThai('Trình duyệt này chưa hỗ trợ ghi âm, bạn thử Chrome/Safari nhé.');
+  if (ghiAmDangMoMic || ghiAmDangGhi) return; // bam dup nut micro luc dang xin quyen
+  ghiAmDangMoMic = true;
+  const phien = ++ghiAmPhien;
+  ghiAmDatTrangThai('Đang mở micro...');
+  ghiAmCapNhatNut();
+  let stream;
   try {
-    ghiAmStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  } catch (e) { return ghiAmLoiMic(e); }
-  const loaiChon = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg']
-    .find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) { if (phien === ghiAmPhien) ghiAmLoiMic(e); return; }
+  if (phien !== ghiAmPhien) { // da bam Huy / co cuoc goi den trong luc xin quyen micro
+    stream.getTracks().forEach(t => t.stop());
+    return;
+  }
+  ghiAmStream = stream;
   try {
-    ghiAmRecorder = new MediaRecorder(ghiAmStream, Object.assign({ audioBitsPerSecond: 32000 }, loaiChon ? { mimeType: loaiChon } : {}));
-  } catch (e) { ghiAmRecorder = new MediaRecorder(ghiAmStream); }
-  ghiAmChunks = []; ghiAmBlob = null;
-  ghiAmRecorder.ondataavailable = (e) => { if (e.data && e.data.size) ghiAmChunks.push(e.data); };
-  ghiAmRecorder.onstop = () => {
-    ghiAmThoiLuong = Math.max(0.3, (Date.now() - ghiAmBatDau) / 1000);
-    ghiAmBlob = new Blob(ghiAmChunks, { type: ghiAmRecorder.mimeType || 'audio/webm' });
+    const loaiChon = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg']
+      .find(t => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } });
+    try {
+      ghiAmRecorder = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 32000 }, loaiChon ? { mimeType: loaiChon } : {}));
+    } catch (e) { ghiAmRecorder = new MediaRecorder(stream); }
+    const recorder = ghiAmRecorder;
+    const chunks = [];
+    ghiAmChunks = chunks; ghiAmBlob = null;
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      if (phien !== ghiAmPhien) return; // phien ghi cu, da huy/ghi lai
+      ghiAmThoiLuong = Math.max(0.3, (Date.now() - ghiAmBatDau) / 1000);
+      ghiAmBlob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      ghiAmGiaiPhongMic();
+      ghiAmDatTrangThai('Ghi xong ' + dinhDangGiay(ghiAmThoiLuong) + '. Bấm Gửi, hoặc bấm micro để ghi lại.');
+      ghiAmCapNhatNut();
+    };
+    try { // song am that theo giong noi neu trinh duyet ho tro
+      moKhoaAmThanh();
+      const nguon = ctxAmThanh.createMediaStreamSource(stream);
+      ghiAmPhanTich = ctxAmThanh.createAnalyser(); ghiAmPhanTich.fftSize = 256;
+      nguon.connect(ghiAmPhanTich);
+    } catch (e) { ghiAmPhanTich = null; }
+    ghiAmDangGhi = true;
+    recorder.start(250);
+  } catch (e) {
+    ghiAmDangGhi = false; ghiAmDangMoMic = false;
     ghiAmGiaiPhongMic();
-    ghiAmDatTrangThai('Ghi xong ' + dinhDangGiay(ghiAmThoiLuong) + '. Bấm Gửi, hoặc bấm micro để ghi lại.');
+    ghiAmDatTrangThai('Không ghi âm được, bạn thử lại nhé.');
     ghiAmCapNhatNut();
-  };
-  try { // song am that theo giong noi neu trinh duyet ho tro
-    moKhoaAmThanh();
-    const nguon = ctxAmThanh.createMediaStreamSource(ghiAmStream);
-    ghiAmPhanTich = ctxAmThanh.createAnalyser(); ghiAmPhanTich.fftSize = 256;
-    nguon.connect(ghiAmPhanTich);
-  } catch (e) { ghiAmPhanTich = null; }
-  ghiAmDangGhi = true;
-  ghiAmRecorder.start(250);
+    return;
+  }
+  ghiAmDangMoMic = false;
   ghiAmBatDongHo();
   ghiAmDatTrangThai('Đang ghi... bấm nút đỏ để dừng');
   ghiAmCapNhatNut();
+}
+function ghiAmChotVanBan(chu) {
+  const t = String(chu || '').trim();
+  if (!t) return;
+  const bayGio = Date.now();
+  // Chrome Android co luc phat lai cung mot cau final: bo ban trung ngay sau do
+  if (t === ghiAmCuoiChot && bayGio - ghiAmLucChotCuoi < 2000) return;
+  ghiAmCuoiChot = t; ghiAmLucChotCuoi = bayGio;
+  ghiAmVanBanCuoi = ghiAmVanBanCuoi ? ghiAmVanBanCuoi + ' ' + t : t;
 }
 function ghiAmBatDauVanBan() {
   const NhanDang = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1649,52 +1696,78 @@ function ghiAmBatDauVanBan() {
   ghiAmNhanDang.lang = 'vi-VN';
   ghiAmNhanDang.continuous = true;
   ghiAmNhanDang.interimResults = true;
-  ghiAmVanBanCuoi = '';
+  ghiAmVanBanCuoi = ''; ghiAmDaChot = 0; ghiAmCuoiChot = ''; ghiAmLucChotCuoi = 0; ghiAmNhanDangLoi = '';
   document.getElementById('ghiAmVanBan').textContent = '';
   ghiAmNhanDang.onresult = (e) => {
     let tamThoi = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) ghiAmVanBanCuoi += e.results[i][0].transcript;
-      else tamThoi += e.results[i][0].transcript;
+      if (i < ghiAmDaChot) continue; // cau da chot roi, khong cong lai
+      const kq = e.results[i], chu = kq[0].transcript, tinCay = kq[0].confidence || 0;
+      // Chrome Android danh dau ca cau dang noi dở la final (confidence 0):
+      // chi chot khi co do tin cay, hoac cau sau da bat dau (cau nay da xong)
+      const laChot = kq.isFinal && (tinCay > 0 || i < e.results.length - 1);
+      if (laChot && i === ghiAmDaChot) { ghiAmChotVanBan(chu); ghiAmDaChot = i + 1; }
+      else tamThoi += (tamThoi && chu && !/\s$/.test(tamThoi) && !/^\s/.test(chu) ? ' ' : '') + chu;
     }
-    document.getElementById('ghiAmVanBan').textContent = (ghiAmVanBanCuoi + tamThoi).trim();
+    const tam = tamThoi.trim();
+    document.getElementById('ghiAmVanBan').textContent =
+      (ghiAmVanBanCuoi + (tam ? (ghiAmVanBanCuoi ? ' ' : '') + tam : '')).trim();
   };
   ghiAmNhanDang.onerror = (e) => {
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed')
       ghiAmLoiMic({ name: 'NotAllowedError' });
-    else if (e.error !== 'aborted' && e.error !== 'no-speech')
+    else if (e.error !== 'aborted' && e.error !== 'no-speech') {
+      ghiAmNhanDangLoi = e.error;
       ghiAmDatTrangThai('Nhận dạng giọng nói bị lỗi (' + e.error + '), bạn thử lại nhé.');
+    }
   };
   ghiAmNhanDang.onend = () => {
     if (!ghiAmDangGhi) return;
     ghiAmDangGhi = false; ghiAmDungDongHo();
     ghiAmVanBanCuoi = document.getElementById('ghiAmVanBan').textContent.trim();
-    ghiAmDatTrangThai(ghiAmVanBanCuoi ? 'Nghe xong. Bấm "Đưa vào ô nhắn" để xem/sửa rồi gửi.' : 'Chưa nghe rõ, bạn bấm micro nói lại nhé.');
+    ghiAmDatTrangThai(ghiAmVanBanCuoi ? 'Nghe xong. Bấm "Đưa vào ô nhắn" để xem/sửa rồi gửi.'
+      : ghiAmNhanDangLoi ? 'Nhận dạng giọng nói bị lỗi (' + ghiAmNhanDangLoi + '), bạn thử lại nhé.'
+      : 'Chưa nghe rõ, bạn bấm micro nói lại nhé.');
     ghiAmCapNhatNut();
   };
-  try { ghiAmNhanDang.start(); } catch (e) { return ghiAmDatTrangThai('Không bắt đầu nhận dạng được, bạn thử lại nhé.'); }
   ghiAmDangGhi = true;
+  try { ghiAmNhanDang.start(); } catch (e) {
+    ghiAmDangGhi = false;
+    return ghiAmDatTrangThai('Không bắt đầu nhận dạng được, bạn thử lại nhé.');
+  }
   ghiAmBatDongHo();
   ghiAmDatTrangThai('Đang nghe... nói tiếng Việt, bấm nút đỏ để dừng');
   ghiAmCapNhatNut();
 }
+function dungGhiAmHienTai() {
+  if (!ghiAmDangGhi) return;
+  ghiAmDangGhi = false; ghiAmDungDongHo();
+  if (ghiAmCheDo === 'thoai') { if (ghiAmRecorder && ghiAmRecorder.state !== 'inactive') ghiAmRecorder.stop(); }
+  else if (ghiAmNhanDang) { try { ghiAmNhanDang.stop(); } catch (e) {} ghiAmDangGhi = true; /* onend se tat */ }
+  ghiAmCapNhatNut();
+}
+function ghiAmTamDungKhiGoiDen() {
+  // Cuoc goi den/di trong luc ghi: dung ghi de khong tranh micro, nhung giu
+  // ban ghi/chu da nghe duoc trong hop ghi am de gui sau cuoc goi
+  if (ghiAmDangMoMic) {
+    ghiAmPhien++; ghiAmDangMoMic = false;
+    ghiAmDatTrangThai('Có cuộc gọi nên chưa ghi âm. Kết thúc gọi rồi bấm micro ghi lại nhé.');
+    ghiAmCapNhatNut();
+  }
+  if (ghiAmDangGhi) dungGhiAmHienTai();
+}
 function bamMicGhiAm() {
   if (dangGoiVoi || choTraLoi) return alert('Đang trong cuộc gọi, bạn kết thúc gọi rồi ghi âm nhé.');
-  if (ghiAmDangGhi) {
-    ghiAmDangGhi = false; ghiAmDungDongHo();
-    if (ghiAmCheDo === 'thoai') { if (ghiAmRecorder && ghiAmRecorder.state !== 'inactive') ghiAmRecorder.stop(); }
-    else if (ghiAmNhanDang) { try { ghiAmNhanDang.stop(); } catch (e) {} ghiAmDangGhi = true; /* onend se tat */ }
-    ghiAmCapNhatNut();
-    return;
-  }
+  if (ghiAmDangMoMic || ghiAmDangGui) return;
+  if (ghiAmDangGhi) return dungGhiAmHienTai();
   if (ghiAmCheDo === 'thoai') ghiAmBatDauThoai(); else ghiAmBatDauVanBan();
 }
 function dongGhiAm() {
-  if (ghiAmDangGhi) {
-    ghiAmDangGhi = false; ghiAmDungDongHo();
-    if (ghiAmRecorder && ghiAmRecorder.state !== 'inactive') { ghiAmRecorder.onstop = null; try { ghiAmRecorder.stop(); } catch (e) {} }
-    if (ghiAmNhanDang) { ghiAmNhanDang.onend = null; try { ghiAmNhanDang.abort(); } catch (e) {} }
-  }
+  ghiAmPhien++; // huy moi phien dang xin quyen micro / dang cho gui
+  ghiAmDangMoMic = false; ghiAmDangGui = false;
+  if (ghiAmDangGhi) { ghiAmDangGhi = false; ghiAmDungDongHo(); }
+  if (ghiAmRecorder && ghiAmRecorder.state !== 'inactive') { ghiAmRecorder.onstop = null; try { ghiAmRecorder.stop(); } catch (e) {} }
+  if (ghiAmNhanDang) { ghiAmNhanDang.onend = null; try { ghiAmNhanDang.abort(); } catch (e) {} }
   ghiAmGiaiPhongMic();
   ghiAmBlob = null; ghiAmVanBanCuoi = '';
   document.getElementById('ghiAmBox').classList.add('hidden');
@@ -1705,8 +1778,11 @@ function ghiAmBaoLoiGui(res) {
     rejected: 'Người này đã từ chối yêu cầu chat. Sau 7 ngày bạn mới gửi yêu cầu lại được.',
     fast: '⚠️ Gửi nhanh quá, tin thoại chưa gửi được. Chờ một chút rồi gửi lại nhé.',
     voice: '⚠️ Tin nhắn thoại không gửi được (quá dài hoặc định dạng không hợp lệ).' }[res && res.lyDo];
-  if (chu && dangChat) themTin(dangChat, '<div class="msg sys">' + chu + '</div>');
-  else if (chu) alert(chu);
+  if (!chu) return;
+  if (!document.getElementById('ghiAmBox').classList.contains('hidden'))
+    ghiAmDatTrangThai(chu + ' Bản ghi vẫn còn, bạn bấm Gửi để thử lại hoặc Hủy.');
+  else if (dangChat) themTin(dangChat, '<div class="msg sys">' + chu + '</div>');
+  else alert(chu);
 }
 function guiGhiAm() {
   if (ghiAmCheDo === 'vanban') {
@@ -1718,20 +1794,44 @@ function guiGhiAm() {
     input.focus();
     return;
   }
-  if (!ghiAmBlob) return;
+  if (!ghiAmBlob || ghiAmDangGui) return; // bam dup nut Gui khong gui 2 lan
+  const blob = ghiAmBlob, thoiLuong = ghiAmThoiLuong;
+  const phong = dangPhong, nguoiChat = dangChat, phien = ghiAmPhien;
+  if (!phong && !nguoiChat) return;
+  ghiAmDangGui = true;
+  ghiAmDatTrangThai('Đang gửi tin nhắn thoại...');
+  ghiAmCapNhatNut();
+  const xongGui = (loiMang, res) => {
+    if (phien !== ghiAmPhien) return; // da huy/dong hop trong luc gui
+    ghiAmDangGui = false;
+    if (loiMang) {
+      ghiAmDatTrangThai('Chưa gửi được, bạn kiểm tra mạng rồi bấm Gửi lại nhé. Bản ghi vẫn còn.');
+      ghiAmCapNhatNut();
+      return;
+    }
+    if (res && !res.ok) { ghiAmBaoLoiGui(res); ghiAmCapNhatNut(); return; } // giu ban ghi de gui lai
+    dongGhiAm();
+  };
   const doc = new FileReader();
   doc.onload = () => {
     // Bo tham so codecs khoi data URL cho gon dung chuan may chu kiem tra
-    const voice = String(doc.result).replace(/^data:audio\/[^;]+(;codecs=[^;,]+)?/, (m) => 'data:' + (ghiAmBlob.type || 'audio/webm').split(';')[0]);
-    if (voice.length > 550000) return alert('Bản ghi âm quá lớn, bạn ghi ngắn lại nhé (tối đa 60 giây).');
-    const goi = { text: '', voice, voiceDuration: Math.round(ghiAmThoiLuong * 10) / 10 };
-    if (dangPhong) socket.emit('room-chat', Object.assign({ room: dangPhong }, goi), (res) => { if (res && !res.ok) ghiAmBaoLoiGui(res); });
-    else if (dangChat) socket.emit('chat', Object.assign({ to: dangChat }, goi), (res) => { if (res && !res.ok) ghiAmBaoLoiGui(res); });
-    dongGhiAm();
+    const voice = String(doc.result).replace(/^data:audio\/[^;]+(;codecs=[^;,]+)?/, (m) => 'data:' + (blob.type || 'audio/webm').split(';')[0]);
+    if (voice.length > 550000) {
+      if (phien === ghiAmPhien) { ghiAmDangGui = false; ghiAmCapNhatNut(); }
+      return alert('Bản ghi âm quá lớn, bạn ghi ngắn lại nhé (tối đa 60 giây).');
+    }
+    const goi = { text: '', voice, voiceDuration: Math.round(thoiLuong * 10) / 10 };
+    const gui = socket.timeout ? socket.timeout(20000) : socket;
+    const nhanAck = (loi, res) => {
+      if (loi && typeof loi === 'object' && 'ok' in loi) { res = loi; loi = null; } // ban cu khong co timeout
+      xongGui(loi, res);
+    };
+    if (phong) gui.emit('room-chat', Object.assign({ room: phong }, goi), nhanAck);
+    else gui.emit('chat', Object.assign({ to: nguoiChat }, goi), nhanAck);
   };
-  doc.readAsDataURL(ghiAmBlob);
+  doc.onerror = () => xongGui(new Error('doc-file'), null);
+  doc.readAsDataURL(blob);
 }
-
 
 let ctxAmThanh = null;
 function moKhoaAmThanh() {
